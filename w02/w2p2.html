@@ -1,0 +1,76 @@
+<!doctype html>
+
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <title>Worksheet 2 Part 2</title>
+        <script src="../shared/MV.js" type="text/javascript"></script>
+        <script src="w2p2.js" type="text/javascript"></script>
+        <script id="wgsl" type="x-shader">
+            struct VSOut {
+                @builtin(position) position: vec4f,
+                @location(0) color: vec4f,
+            };
+
+            @vertex
+            fn main_vs(@location(0) pos: vec2f, @location(1) color: vec4f) -> VSOut {
+                var vsOut: VSOut;
+                vsOut.position = vec4f(pos, 0.0, 1.0);
+                vsOut.color = color;
+                return vsOut;
+            }
+
+            @fragment
+            fn main_fs(@location(0) color: vec4f) -> @location(0) vec4f {
+                return color;
+            }
+        </script>
+        <meta content="width=device-width,initial-scale=1" name="viewport" />
+        <link href="../shared/style.css" rel="stylesheet" />
+    </head>
+    <body>
+        <main class="worksheet">
+            <header class="worksheet-header">
+                <h1>Worksheet 2 Part 2</h1>
+            </header>
+            <div class="workspace">
+                <div class="canvas-area">
+                    <canvas height="512" id="my-canvas" width="512">
+                        Please use a browser that supports HTML5 canvas.
+                    </canvas>
+                </div>
+                <aside aria-label="Controls" class="controls">
+                    <div class="control-row">
+                        <select id="colorMenu" size="8">
+                            <option selected="" value="0">Black</option>
+                            <option selected="" value="1">Red</option>
+                            <option selected="" value="2">Yellow</option>
+                            <option selected="" value="3">Green</option>
+                            <option selected="" value="4">Blue</option>
+                            <option selected="" value="5">Magenta</option>
+                            <option selected="" value="6">Cyan</option>
+                            <option value="7">Cornflower</option>
+                        </select>
+                    </div>
+                    <div class="control-row">
+                        <select id="clearMenu" size="1">
+                            <option selected="" value="0">Black</option>
+                            <option selected="" value="1">Red</option>
+                            <option selected="" value="2">Yellow</option>
+                            <option selected="" value="3">Green</option>
+                            <option selected="" value="4">Blue</option>
+                            <option selected="" value="5">Magenta</option>
+                            <option selected="" value="6">Cyan</option>
+                            <option value="7">Cornflower</option>
+                        </select>
+                    </div>
+                    <div class="control-row button-row">
+                        <div class="button-group">
+                            <button id="clearButton">Clear</button>
+                        </div>
+                    </div>
+                </aside>
+            </div>
+        </main>
+    </body>
+</html>

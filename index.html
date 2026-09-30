@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Computer Graphics Worksheets</title>
+        <style>
+            :root {
+                color-scheme: light dark;
+                --background: #f6f7f9;
+                --surface: #ffffff;
+                --text: #1d232b;
+                --muted: #5c6672;
+                --border: #dde1e6;
+                --accent: #2f6feb;
+            }
+
+            @media (prefers-color-scheme: dark) {
+                :root {
+                    --background: #14181d;
+                    --surface: #1c2229;
+                    --text: #e8ecf1;
+                    --muted: #9aa6b4;
+                    --border: #2d3540;
+                    --accent: #7aa7ff;
+                }
+            }
+
+            * {
+                box-sizing: border-box;
+            }
+
+            body {
+                margin: 0;
+                padding: 2rem 1.25rem 4rem;
+                background: var(--background);
+                color: var(--text);
+                font-family:
+                    system-ui,
+                    -apple-system,
+                    "Segoe UI",
+                    Roboto,
+                    sans-serif;
+                line-height: 1.5;
+            }
+
+            main {
+                max-width: 70rem;
+                margin: 0 auto;
+            }
+
+            header {
+                margin-bottom: 2rem;
+            }
+
+            h1 {
+                margin: 0 0 0.35rem;
+                font-size: clamp(1.6rem, 4vw, 2.25rem);
+            }
+
+            header p {
+                margin: 0;
+                color: var(--muted);
+            }
+
+            .worksheets {
+                display: grid;
+                grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+                gap: 1rem;
+            }
+
+            .worksheet {
+                background: var(--surface);
+                border: 1px solid var(--border);
+                border-radius: 0.75rem;
+                padding: 1rem 1.25rem 1.25rem;
+            }
+
+            .worksheet h2 {
+                margin: 0 0 0.75rem;
+                font-size: 1.05rem;
+            }
+
+            .worksheet ul {
+                margin: 0;
+                padding: 0;
+                list-style: none;
+                display: flex;
+                flex-direction: column;
+                gap: 0.25rem;
+            }
+
+            .worksheet a {
+                display: block;
+                padding: 0.4rem 0.6rem;
+                margin: 0 -0.6rem;
+                border-radius: 0.4rem;
+                color: var(--accent);
+                text-decoration: none;
+            }
+
+            .worksheet a:hover,
+            .worksheet a:focus-visible {
+                background: color-mix(in srgb, var(--accent) 12%, transparent);
+                text-decoration: underline;
+            }
+        </style>
+    </head>
+    <body>
+        <main>
+            <header>
+                <h1>Computer Graphics Worksheets</h1>
+                <p>Select a worksheet part to open it.</p>
+            </header>
+
+            <div class="worksheets">
+
+                <section class="worksheet">
+                    <h2>Project</h2>
+                    <ul>
+                        <li><a href="project/project.html">Project</a></li>
+                    </ul>
+                </section>
+                <section class="worksheet">
+                    <h2>Worksheet 1</h2>
+                    <ul>
+                        <li><a href="w01/w1p1.html">Part 1</a></li>
+                        <li><a href="w01/w1p2.html">Part 2</a></li>
+                        <li><a href="w01/w1p3.html">Part 3</a></li>
+                        <li><a href="w01/w1p4.html">Part 4</a></li>
+                        <li><a href="w01/w1p5.html">Part 5</a></li>
+                    </ul>
+                </section>
+
+                <section class="worksheet">
+                    <h2>Worksheet 2</h2>
+                    <ul>
+                        <li><a href="w02/w2p1.html">Part 1</a></li>
+                        <li><a href="w02/w2p2.html">Part 2</a></li>
+                        <li><a href="w02/w2p3.html">Part 3</a></li>
+                        <li><a href="w02/w2p4.html">Part 4</a></li>
+                    </ul>
+                </section>
+
+                <section class="worksheet">
+                    <h2>Worksheet 3</h2>
+                    <ul>
+                        <li><a href="w03/w3p1.html">Part 1</a></li>
+                        <li><a href="w03/w3p2.html">Part 2</a></li>
+                        <li><a href="w03/w3p3.html">Part 3</a></li>
+                    </ul>
+                </section>
+
+                <section class="worksheet">
+                    <h2>Worksheet 4</h2>
+                    <ul>
+                        <li><a href="w04/w4p1.html">Part 1</a></li>
+                        <li><a href="w04/w4p2.html">Part 2</a></li>
+                        <li><a href="w04/w4p3.html">Part 3</a></li>
+                        <li><a href="w04/w4p4.html">Part 4</a></li>
+                        <li><a href="w04/w4p5.html">Part 5</a></li>
+                        <li><a href="w04/w4p6.html">Part 6</a></li>
+                    </ul>
+                </section>
+
+                <section class="worksheet">
+                    <h2>Worksheet 5</h2>
+                    <ul>
+                        <li><a href="w05/w5p3.html">Part 3</a></li>
+                        <li><a href="w05/w5p4.html">Part 4</a></li>
+                    </ul>
+                </section>
+
+                <section class="worksheet">
+                    <h2>Worksheet 6</h2>
+                    <ul>
+                        <li><a href="w06/w6p1.html">Part 1</a></li>
+                        <li><a href="w06/w6p2.html">Part 2</a></li>
+                        <li><a href="w06/w6p3.html">Part 3</a></li>
+                    </ul>
+                </section>
+
+                <section class="worksheet">
+                    <h2>Worksheet 7</h2>
+                    <ul>
+                        <li><a href="w07/w7p1.html">Part 1</a></li>
+                        <li><a href="w07/w7p2.html">Part 2</a></li>
+                        <li><a href="w07/w7p3.html">Part 3</a></li>
+                        <li><a href="w07/w7p4.html">Part 4</a></li>
+                    </ul>
+                </section>
+
+                <section class="worksheet">
+                    <h2>Worksheet 8</h2>
+                    <ul>
+                        <li><a href="w08/w8p1.html">Part 1</a></li>
+                        <li><a href="w08/w8p2.html">Part 2</a></li>
+                        <li><a href="w08/w8p3.html">Part 3</a></li>
+                        <li><a href="w08/w8p4.html">Part 4</a></li>
+                    </ul>
+                </section>
+
+                <section class="worksheet">
+                    <h2>Worksheet 9</h2>
+                    <ul>
+                        <li><a href="w09/w9p1.html">Part 1</a></li>
+                        <li><a href="w09/w9p2.html">Part 2</a></li>
+                        <li><a href="w09/w9p3.html">Part 3</a></li>
+                        <li><a href="w09/w9p4.html">Part 4</a></li>
+                    </ul>
+                </section>
+
+                <section class="worksheet">
+                    <h2>Worksheet 10</h2>
+                    <ul>
+                        <li><a href="w10/w10p1.html">Part 1</a></li>
+                        <li><a href="w10/w10p2.html">Part 2</a></li>
+                        <li><a href="w10/w10p3.html">Part 3</a></li>
+                        <li><a href="w10/w10p4.html">Part 4</a></li>
+                    </ul>
+                </section>
+            </div>
+        </main>
+    </body>
+</html>

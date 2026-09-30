@@ -1,0 +1,88 @@
+<!doctype html>
+
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta content="width=device-width,initial-scale=1" name="viewport" />
+        <title>Week 6 - Part 2</title>
+        <script src="../shared/MV.js" type="text/javascript"></script>
+        <script src="../shared/genmipmap.js" type="text/javascript"></script>
+        <script id="wgsl" src="w6p2.wgsl" type="x-shader"></script>
+        <script src="w6p2.js" type="text/javascript"></script>
+        <link href="../shared/style.css" rel="stylesheet" />
+    </head>
+    <body>
+        <main class="worksheet">
+            <header class="worksheet-header"><h1>Week 6 - Part 2</h1></header>
+            <div class="workspace">
+                <div class="canvas-area">
+                    <canvas height="512" id="my-canvas" width="512">
+                        Please use a browser that supports HTML5 canvas.
+                    </canvas>
+                </div>
+                <aside aria-label="Controls" class="controls">
+                    <div class="control-row">
+                        <label for="texture-wrapping">Wrapping</label
+                        ><select id="texture-wrapping">
+                            <option selected="" value="repeat">repeat</option>
+                            <option value="clamp-to-edge">clamp-to-edge</option>
+                        </select>
+                    </div>
+                    <div class="control-row">
+                        <label for="mag-filter">Mag filter</label
+                        ><select id="mag-filter">
+                            <option selected="" value="nearest">nearest</option>
+                            <option value="linear">linear</option>
+                        </select>
+                    </div>
+                    <div class="control-row">
+                        <label for="min-filter">Min filter</label
+                        ><select id="min-filter">
+                            <option selected="" value="nearest">nearest</option>
+                            <option value="linear">linear</option>
+                        </select>
+                    </div>
+                    <div class="control-row inline-control">
+                        <label for="toggle-mipmap">Mipmapping</label
+                        ><input checked="" id="toggle-mipmap" type="checkbox" />
+                    </div>
+                    <div class="control-row">
+                        <label for="mipmap-filter">Mipmap filter</label
+                        ><select id="mipmap-filter">
+                            <option value="nearest">nearest</option>
+                            <option selected="" value="linear">linear</option>
+                        </select>
+                    </div>
+                </aside>
+            </div>
+    <section class="explanation" aria-labelledby="filtering-explanation">
+  <h2 id="filtering-explanation">Texture filtering and mipmapping</h2>
+
+  <p>
+    The source image is written to mip level 0. When mipmapping is enabled,
+    <code>numMipLevels</code> reserves the full chain and
+    <code>generateMipmaps</code> fills the smaller levels down to 1×1.
+    With mipmapping disabled, only level 0 is allocated. Changing a setting
+    recreates the texture and sampler.
+  </p>
+
+  <p>
+    For coordinates outside [0, 1], <code>repeat</code> tiles the texture
+    and <code>clamp-to-edge</code> extends its border texels. During
+    magnification, both filters use level 0. Nearest filtering selects
+    one texel and produces a blocky appearance, while linear filtering
+    blends four texels for smoother transitions.
+  </p>
+
+  <p>
+    During minification, several texels can fall within one pixel. Sampling
+    only a few of them can cause moiré patterns and flicker. Mipmapping
+    reduces this aliasing by sampling prefiltered levels. Nearest mipmap
+    filtering selects one level and can produce visible transitions.
+    Linear filtering both within and between levels is called trilinear
+    filtering. It smooths those transitions but can soften distant detail.
+  </p>
+</section>
+        </main>
+    </body>
+</html>

@@ -1,0 +1,76 @@
+<!doctype html>
+
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta content="width=device-width,initial-scale=1" name="viewport" />
+        <title>Week 3 - Part 3</title>
+        <script src="../shared/MV.js" type="text/javascript"></script>
+        <script src="w3p3.js" type="text/javascript"></script>
+        <script id="wgsl" src="w3p3.wgsl" type="x-shader"></script>
+        <style>
+            math {
+                font-family:
+                    "Latin Modern Math", "STIX Two Math", "Cambria Math",
+                    "DejaVu Serif", serif;
+            }
+            math[display="block"] {
+                display: block;
+                margin: 0.6em 0;
+            }
+            math .mathbf {
+                font-weight: bold;
+                font-style: normal;
+            }
+        </style>
+        <link href="../shared/style.css" rel="stylesheet" />
+    </head>
+    <body>
+        <main class="worksheet">
+            <header class="worksheet-header"><h1>Week 3 - Part 3</h1></header>
+            <div class="workspace no-controls">
+                <div class="canvas-area">
+                    <canvas height="512" id="my-canvas" width="1024">
+                        Please use a browser that supports HTML5 canvas.
+                    </canvas>
+                </div>
+            </div>
+            <section class="explanation" aria-labelledby="projection-explanation">
+  <h2 id="projection-explanation">Projection and depth mapping</h2>
+
+  <p>
+    The isometric view is produced by combining an orthographic projection
+    with a camera aimed along a diagonal of the cube. The view matrix is
+    constructed from the camera position, target, and up direction. The
+    projection is defined by the left, right, bottom, top, near, and far
+    bounds. The cube is used directly in its original coordinates,
+    [0, 1]<sup>3</sup>, so the model matrix is the identity.
+  </p>
+
+  <p>
+    For the one-, two-, and three-point perspective views, the cube is first
+    centered at the origin by subtracting 0.5 from each coordinate. The
+    one- and two-point configurations then translate the centered cube to
+    their respective positions. In the three-point configuration, the cube
+    is rotated first about the x-axis and then about the y-axis before it is
+    translated. The perspective projection is defined by the vertical field
+    of view, aspect ratio, and near and far planes.
+  </p>
+
+  <p>
+    In each configuration, the vertex shader applies the model, view, and
+    projection transformations in that order. The final transformation
+    converts the projected depth from [−1, 1] to WebGPU’s [0, 1] range.
+    It does this in clip space by setting
+    <math>
+      <msup><mi>z</mi><mo>′</mo></msup>
+      <mo>=</mo><mo>(</mo><mi>z</mi><mo>+</mo><mi>w</mi><mo>)</mo>
+      <mo>/</mo><mn>2</mn>
+    </math>
+    and keeping <var>w</var> fixed. After the perspective divide, the near
+    and far planes therefore map to depth values of 0 and 1, respectively.
+  </p>
+</section>
+        </main>
+    </body>
+</html>
