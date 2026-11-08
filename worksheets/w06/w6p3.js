@@ -296,7 +296,7 @@ async function main() {
   });
 
   // Load earth texture + build mip chain once
-  const earthURL = "../assets/earth.jpg";
+  const earthURL = "../textures/earth.jpg";
   const img = await loadImageBitmap(earthURL);
 
   const mipCount = numMipLevels(img.width, img.height);
