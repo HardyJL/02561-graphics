@@ -15,7 +15,6 @@ async function main() {
         format: canvasFormat,
     });
 
-    // A point is 1 pixel in Webgpu using tringles to draw larger points
     function add_point(array, point, size) {
         const offset = size / 2;
         var point_coords = [
@@ -29,7 +28,6 @@ async function main() {
         array.push.apply(array, point_coords);
     }
 
-    // Creating a buffer and conneting it to location 0 in the vertex shader
     const point_size = 20 * (2 / canvas.height);
     var positions = [vec2(0.0, 0.0), vec2(1.0, 0.0), vec2(1.0, 1.0)];
     const positionBuffer = device.createBuffer({
@@ -38,7 +36,7 @@ async function main() {
     });
     device.queue.writeBuffer(
         positionBuffer,
-        /*bufferOffset=*/ 0,
+        0,
         flatten(positions),
     );
     const positionBufferLayout = {
@@ -47,7 +45,7 @@ async function main() {
             {
                 format: "float32x2",
                 offset: 0,
-                shaderLocation: 0, // Position, see vertex shader
+                shaderLocation: 0,
             },
         ],
     };
@@ -62,19 +60,18 @@ async function main() {
         size: flatten(colors).byteLength,
         usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
     });
-    device.queue.writeBuffer(colorBuffer, /*bufferOffset=*/ 0, flatten(colors));
+    device.queue.writeBuffer(colorBuffer,  0, flatten(colors));
     const colorBufferLayout = {
         arrayStride: sizeof["vec3"],
         attributes: [
             {
                 format: "float32x3",
                 offset: 0,
-                shaderLocation: 1, // color, see vertex shader
+                shaderLocation: 1,
             },
         ],
     };
 
-    // Rendering Pipeline
     const wgslfile = document.getElementById("wgsl").src;
     const wgslcode = await fetch(wgslfile, { cache: "reload" }).then((r) =>
         r.text(),
@@ -97,7 +94,6 @@ async function main() {
         primitive: { topology: "triangle-list" },
     });
 
-    // Create a render pass in a command buffer and submit it
     const encoder = device.createCommandEncoder();
     const pass = encoder.beginRenderPass({
         colorAttachments: [
@@ -110,7 +106,6 @@ async function main() {
         ],
     });
 
-    // Render pass commands to set the pipeline and the vertex buffer and to draw the contents of the vertex buffer
     pass.setPipeline(pipeline);
     pass.setVertexBuffer(0, positionBuffer);
     pass.setVertexBuffer(1, colorBuffer);

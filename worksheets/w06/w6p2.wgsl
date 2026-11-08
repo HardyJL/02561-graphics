@@ -18,10 +18,8 @@ fn main_vs(
 ) -> VSOut {
   var out: VSOut;
 
-  // transform to clip space
   out.position = uniforms.mvp * vec4<f32>(inPos, 1.0);
 
-  // pass UVs through
   out.uv = inUV;
 
   return out;
@@ -29,6 +27,6 @@ fn main_vs(
 
 @fragment
 fn main_fs(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
-  // sample texture (mip selection is automatic)
+
   return textureSample(ourTexture, ourSampler, uv);
 }

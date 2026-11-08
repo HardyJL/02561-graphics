@@ -14,20 +14,20 @@ async function main() {
   context.configure({ device, format, alphaMode: "opaque" });
 
   const positions = [
-    vec3(0, 0, 0), // 0
-    vec3(1, 0, 0), // 1
-    vec3(1, 1, 0), // 2
-    vec3(0, 1, 0), // 3
-    vec3(0, 0, 1), // 4
-    vec3(1, 0, 1), // 5
-    vec3(1, 1, 1), // 6
-    vec3(0, 1, 1), // 7
+    vec3(0, 0, 0),
+    vec3(1, 0, 0),
+    vec3(1, 1, 0),
+    vec3(0, 1, 0),
+    vec3(0, 0, 1),
+    vec3(1, 0, 1),
+    vec3(1, 1, 1),
+    vec3(0, 1, 1),
   ];
 
   const edgeIdx = new Uint16Array([
-    0,1, 1,2, 2,3, 3,0,  // bottom
-    4,5, 5,6, 6,7, 7,4,  // top
-    0,4, 1,5, 2,6, 3,7   // verticals
+    0,1, 1,2, 2,3, 3,0,
+    4,5, 5,6, 6,7, 7,4,
+    0,4, 1,5, 2,6, 3,7
   ]);
 
   const colors = Array.from({ length: positions.length }, () => vec4(0, 0, 0, 1));
@@ -59,7 +59,6 @@ async function main() {
     attributes: [{ shaderLocation: 1, offset: 0, format: "float32x4" }],
   };
 
-  // Camera + projection (perspective) with depth fix for WebGPU [0..1]
   let P = perspective(45, canvas.width / canvas.height, 0.1, 100.0);
 
   const depthFix = mat4(
@@ -125,7 +124,7 @@ async function main() {
     entries: [{ binding: 0, resource: { buffer: uBuf } }],
   });
 
-  const bg = vec4(0.3921, 0.5843, 0.9294, 1.0); // background
+  const bg = vec4(0.3921, 0.5843, 0.9294, 1.0);
 
   function render() {
     const encoder = device.createCommandEncoder();
@@ -143,7 +142,7 @@ async function main() {
     pass.setVertexBuffer(0, posBuf);
     pass.setVertexBuffer(1, colBuf);
     pass.setIndexBuffer(idxBuf, "uint16");
-    pass.drawIndexed(edgeIdx.length, 3); // instanceCount = 3
+    pass.drawIndexed(edgeIdx.length, 3);
 
     pass.end();
     device.queue.submit([encoder.finish()]);

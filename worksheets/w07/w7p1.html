@@ -13,64 +13,32 @@
 </head>
 
 <body>
-  <div class="wrap">
-    <div class="titlebar">
-      <div class="title">Week 7 - Part 1</div>
-      <div class="subtitle">Cube map on a sphere (sample with world normal)</div>
-    </div>
-
-    <div class="content">
-      <canvas id="my-canvas" width="512" height="512">
-        Please use a browser that supports HTML5 canvas.
-      </canvas>
-
-      <div class="panel">
-        <div class="pill">Controls</div>
-
-        <div class="row">
-          <button id="toggle-animate">Animate</button>
-        </div>
-
-        <div class="pill" style="margin-top:12px;">Sampling</div>
-
-        <div class="row">
-          <label for="texture-wrapping">Wrapping</label>
-          <select id="texture-wrapping">
-            <option value="repeat">repeat</option>
-            <option value="clamp-to-edge" selected>clamp-to-edge</option>
-          </select>
-        </div>
-
-        <div class="row">
-          <label for="mag-filter">Mag filter</label>
-          <select id="mag-filter">
-            <option value="nearest">nearest</option>
-            <option value="linear" selected>linear</option>
-          </select>
-        </div>
-
-        <div class="row">
-          <label for="min-filter">Min filter</label>
-          <select id="min-filter">
-            <option value="nearest">nearest</option>
-            <option value="linear" selected>linear</option>
-          </select>
-        </div>
-
-        <div class="row">
-          <label for="toggle-mipmap">Mipmapping</label>
-          <input type="checkbox" id="toggle-mipmap" checked />
-        </div>
-
-        <div class="row">
-          <label for="mipmap-filter">Mipmap filter</label>
-          <select id="mipmap-filter">
-            <option value="nearest">nearest</option>
-            <option value="linear" selected>linear</option>
-          </select>
-        </div>
-      </div>
-    </div>
-  </div>
+  <h1>Week 7 - Part 1</h1>
+  <canvas id="my-canvas" width="512" height="512">
+    Please use a browser that supports HTML5 canvas.
+  </canvas>
+  <button id="toggle-animate">Animate</button>
+  <label for="texture-wrapping">Wrapping</label>
+  <select id="texture-wrapping">
+    <option value="repeat">repeat</option>
+    <option value="clamp-to-edge" selected>clamp-to-edge</option>
+  </select><br>
+  <label for="mag-filter">Mag filter</label>
+  <select id="mag-filter">
+    <option value="nearest">nearest</option>
+    <option value="linear" selected>linear</option>
+  </select><br>
+  <label for="min-filter">Min filter</label>
+  <select id="min-filter">
+    <option value="nearest">nearest</option>
+    <option value="linear" selected>linear</option>
+  </select><br>
+  <label for="toggle-mipmap">Mipmapping</label>
+  <input type="checkbox" id="toggle-mipmap" checked><br>
+  <label for="mipmap-filter">Mipmap filter</label>
+  <select id="mipmap-filter">
+    <option value="nearest">nearest</option>
+    <option value="linear" selected>linear</option>
+  </select><br>
 </body>
 </html>

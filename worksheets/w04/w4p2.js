@@ -1,20 +1,18 @@
 "use strict";
 
-// Helpers: build a unit sphere by subdividing a tetrahedron (with edge midpoint cache)
-
 function edgeKey(a, b) {
-  // Order-independent key for an edge (a,b)
+
   return (a < b) ? `${a}_${b}` : `${b}_${a}`;
 }
 
 function subdivideOnce(positions, indices) {
-  // Subdivide each triangle into 4 triangles
+
   const newPositions = positions.slice();
   const newIndices = [];
-  const midpointCache = new Map(); // edgeKey -> midpoint vertex index
+  const midpointCache = new Map();
 
   function getMid(i0, i1) {
-    // Create/reuse midpoint vertex projected onto the unit sphere
+
     const key = edgeKey(i0, i1);
     if (midpointCache.has(key)) return midpointCache.get(key);
 
@@ -46,7 +44,7 @@ function subdivideOnce(positions, indices) {
 }
 
 function buildSphere(level, basePositions, baseIndices) {
-  // Apply subdivision "level" times
+
   let pos = basePositions.slice();
   let ind = new Uint32Array(baseIndices);
 
@@ -59,7 +57,7 @@ function buildSphere(level, basePositions, baseIndices) {
 }
 
 async function main() {
-  // WebGPU setup
+
   const adapter = await navigator.gpu.requestAdapter();
   const device = await adapter.requestDevice();
 
@@ -69,7 +67,6 @@ async function main() {
 
   context.configure({ device, format: canvasFormat });
 
-  // Base tetrahedron (normalized to unit sphere)
   const M_SQRT2 = Math.sqrt(2.0);
   const M_SQRT6 = Math.sqrt(6.0);
 
@@ -87,17 +84,15 @@ async function main() {
     0, 2, 3,
   ]);
 
-  // UI state
   const maxSubdivisions = 8;
   let subdivisions = 0;
   const valueText = document.getElementById("value");
   valueText.textContent = subdivisions;
 
-  // Buffer sizing: safe upper bounds for maxSubdivisions
-  const maxIndexCount = 12 * (4 ** maxSubdivisions); // 3 * 4 * 4^L
-  const maxIndexBytes = maxIndexCount * 4;           // uint32
-  const maxVertexCount = maxIndexCount;              // conservative upper bound
-  const maxVertexBytes = maxVertexCount * 3 * 4;     // vec3 -> 3 floats
+  const maxIndexCount = 12 * (4 ** maxSubdivisions);
+  const maxIndexBytes = maxIndexCount * 4;
+  const maxVertexCount = maxIndexCount;
+  const maxVertexBytes = maxVertexCount * 3 * 4;
 
   const positionBuffer = device.createBuffer({
     size: maxVertexBytes,
@@ -114,7 +109,6 @@ async function main() {
     attributes: [{ shaderLocation: 0, offset: 0, format: "float32x3" }],
   };
 
-  // MVP setup (with WebGPU depth fix)
   const CLEAR = vec4(0.3921, 0.5843, 0.9294, 1.0);
 
   const Mst = mat4(
@@ -138,12 +132,11 @@ async function main() {
   });
   device.queue.writeBuffer(uniformBuffer, 0, flatten(mvp));
 
-  // Shader + pipeline
   const wgslURL = document.getElementById("wgsl").src;
   const wgslCode = await fetch(wgslURL, { cache: "reload" }).then(r => r.text());
   const shader = device.createShaderModule({ code: wgslCode });
 
-  const FRONT_FACE = "ccw"; // flip to "cw" if culling looks inverted
+  const FRONT_FACE = "ccw";
 
   const pipeline = device.createRenderPipeline({
     layout: "auto",
@@ -166,19 +159,17 @@ async function main() {
     entries: [{ binding: 0, resource: { buffer: uniformBuffer } }],
   });
 
-  // Depth texture
   const depthTexture = device.createTexture({
     size: { width: canvas.width, height: canvas.height },
     format: "depth24plus",
     usage: GPUTextureUsage.RENDER_ATTACHMENT,
   });
 
-  // Current mesh data
   let positions = [];
   let indices = new Uint32Array([]);
 
   function uploadMesh() {
-    // Rebuild mesh for current subdivision level and upload to GPU
+
     const mesh = buildSphere(subdivisions, basePositions, baseIndices);
     positions = mesh.positions;
     indices = mesh.indices;
@@ -188,7 +179,7 @@ async function main() {
   }
 
   function render() {
-    // Clear + draw indexed triangles with depth testing
+
     const encoder = device.createCommandEncoder();
 
     const pass = encoder.beginRenderPass({
@@ -216,7 +207,6 @@ async function main() {
     device.queue.submit([encoder.finish()]);
   }
 
-  // UI: +/- subdivision level
   document.getElementById("plus").onclick = () => {
     if (subdivisions < maxSubdivisions) {
       subdivisions++;
@@ -235,7 +225,6 @@ async function main() {
     }
   };
 
-  // First draw
   uploadMesh();
   render();
 }

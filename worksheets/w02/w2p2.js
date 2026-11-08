@@ -12,14 +12,14 @@ async function main() {
   const canvasFormat = navigator.gpu.getPreferredCanvasFormat();
 
   const colors = [
-    { r: 0.0, g: 0.0, b: 0.0, a: 1.0 }, // 0: Black
-    { r: 1.0, g: 0.0, b: 0.0, a: 1.0 }, // 1: Red
-    { r: 1.0, g: 1.0, b: 0.0, a: 1.0 }, // 2: Yellow
-    { r: 0.0, g: 1.0, b: 0.0, a: 1.0 }, // 3: Green
-    { r: 0.0, g: 0.0, b: 1.0, a: 1.0 }, // 4: Blue
-    { r: 1.0, g: 0.0, b: 1.0, a: 1.0 }, // 5: Magenta
-    { r: 0.0, g: 1.0, b: 1.0, a: 1.0 }, // 6: Cyan
-    { r: 0.3921, g: 0.5843, b: 0.9294, a: 1.0 }, // 7: Cornflower
+    { r: 0.0, g: 0.0, b: 0.0, a: 1.0 },
+    { r: 1.0, g: 0.0, b: 0.0, a: 1.0 },
+    { r: 1.0, g: 1.0, b: 0.0, a: 1.0 },
+    { r: 0.0, g: 1.0, b: 0.0, a: 1.0 },
+    { r: 0.0, g: 0.0, b: 1.0, a: 1.0 },
+    { r: 1.0, g: 0.0, b: 1.0, a: 1.0 },
+    { r: 0.0, g: 1.0, b: 1.0, a: 1.0 },
+    { r: 0.3921, g: 0.5843, b: 0.9294, a: 1.0 },
   ];
 
   var colorsIndex = 7;
@@ -33,7 +33,6 @@ async function main() {
     format: canvasFormat,
   });
 
-  // A point is 1 pixel in Webgpu using tringles to draw larger points
   function add_point(array, point, size) {
     const offset = size / 2;
     var point_coords = [
@@ -48,7 +47,6 @@ async function main() {
     return point_coords.length;
   }
 
-  // Creating a buffer and conneting it to location 0 in the vertex shader
   const point_size = 20 * (2 / canvas.height);
   var positions = [];
   var point_colors = [];
@@ -90,7 +88,7 @@ async function main() {
   });
   device.queue.writeBuffer(
     positionBuffer,
-    /*bufferOffset=*/ 0,
+     0,
     flatten(positions),
   );
   const positionBufferLayout = {
@@ -99,7 +97,7 @@ async function main() {
       {
         format: "float32x2",
         offset: 0,
-        shaderLocation: 0, // Position, see vertex shader
+        shaderLocation: 0,
       },
     ],
   };
@@ -110,12 +108,11 @@ async function main() {
       {
         format: "float32x4",
         offset: 0,
-        shaderLocation: 1, // Color, see vertex shader
+        shaderLocation: 1,
       },
     ],
   };
 
-  // Rendering Pipeline
   const wgsl = device.createShaderModule({
     code: document.getElementById("wgsl").text,
   });
@@ -141,7 +138,7 @@ async function main() {
     });
     device.queue.writeBuffer(
       positionBuffer,
-      /*bufferOffset=*/ 0,
+       0,
       flatten(positions),
     );
     const colorBuffer = device.createBuffer({
@@ -150,10 +147,10 @@ async function main() {
     });
     device.queue.writeBuffer(
       colorBuffer,
-      /*bufferOffset=*/ 0,
+       0,
       flatten(point_colors),
     );
-    // Create a render pass in a command buffer and submit it
+
     const encoder = device.createCommandEncoder();
     const pass = encoder.beginRenderPass({
       colorAttachments: [
@@ -166,7 +163,6 @@ async function main() {
       ],
     });
 
-    // Render pass commands to set the pipeline and the vertex buffer and to draw the contents of the vertex buffer
     pass.setPipeline(pipeline);
     pass.setVertexBuffer(0, positionBuffer);
     pass.setVertexBuffer(1, colorBuffer);

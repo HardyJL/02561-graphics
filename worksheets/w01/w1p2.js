@@ -15,7 +15,6 @@ async function main() {
         format: canvasFormat,
     });
 
-    // A point is 1 pixel in Webgpu using tringles to draw larger points
     function add_point(array, point, size) {
         const offset = size / 2;
         var point_coords = [
@@ -29,7 +28,6 @@ async function main() {
         array.push.apply(array, point_coords);
     }
 
-    // Creating a buffer and conneting it to location 0 in the vertex shader
     const point_size = 20 * (2 / canvas.height);
     var positions = [];
     add_point(positions, vec2(0.0, 0.0), point_size);
@@ -41,7 +39,7 @@ async function main() {
     });
     device.queue.writeBuffer(
         positionBuffer,
-        /*bufferOffset=*/ 0,
+        0,
         flatten(positions),
     );
     const positionBufferLayout = {
@@ -50,12 +48,11 @@ async function main() {
             {
                 format: "float32x2",
                 offset: 0,
-                shaderLocation: 0, // Position, see vertex shader
+                shaderLocation: 0,
             },
         ],
     };
 
-    // Rendering Pipeline
     const wgsl = device.createShaderModule({
         code: document.getElementById("wgsl").text,
     });
@@ -74,7 +71,6 @@ async function main() {
         primitive: { topology: "triangle-list" },
     });
 
-    // Create a render pass in a command buffer and submit it
     const encoder = device.createCommandEncoder();
     const pass = encoder.beginRenderPass({
         colorAttachments: [
@@ -87,7 +83,6 @@ async function main() {
         ],
     });
 
-    // Render pass commands to set the pipeline and the vertex buffer and to draw the contents of the vertex buffer
     pass.setPipeline(pipeline);
     pass.setVertexBuffer(0, positionBuffer);
     pass.draw(positions.length);

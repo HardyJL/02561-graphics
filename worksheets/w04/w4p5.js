@@ -8,11 +8,6 @@ function add_point(array, point, size) {
     array.push.apply(array, point_coords);
 }
 
-/**
- * 
- * @param {any[]} positions 
- * @param {Uint32Array} indices 
- */
 function subdivideSphere(positions, indices) {
     const triangles = indices.length / 3;
     let newIndices = [];
@@ -80,10 +75,10 @@ async function main() {
     ];
 
     let indices = new Uint32Array([
-        0, 1, 2, // front
-        0, 3, 1, // right
-        1, 3, 2, // left
-        0, 2, 3, // bottom
+        0, 1, 2,
+        0, 3, 1,
+        1, 3, 2,
+        0, 2, 3,
     ]);
 
     const maxSubdivisions = 8;
@@ -158,7 +153,6 @@ async function main() {
         }
     };
 
-    // Create position buffer
     const positionBuffer = device.createBuffer({
         size: sizeof['vec3'] * 4 ** (maxSubdivisions + 1),
         usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
@@ -168,19 +162,17 @@ async function main() {
         attributes: [{
             format: 'float32x3',
             offset: 0,
-            shaderLocation: 0, // Position, see vertex shader
+            shaderLocation: 0,
         }],
     };
 
-    // Create index buffer
     const indicesBuffer = device.createBuffer({
         size: sizeof['vec3'] * 4 ** (maxSubdivisions + 1),
         usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST,
     });
 
-    const bgcolor = vec4(0.3921, 0.5843, 0.9294, 1.0) // Cornflower
+    const bgcolor = vec4(0.3921, 0.5843, 0.9294, 1.0)
 
-    // Matrix setup
     const Mst = mat4(
         1.0, 0.0, 0.0, 0.0,
         0.0, 1.0, 0.0, 0.0,
@@ -202,7 +194,6 @@ async function main() {
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
 
-    // Load WGSL code
     const wgslfile = document.getElementById('wgsl').src;
     const wgslcode
         = await fetch(wgslfile, { cache: "reload" }).then(r => r.text());
@@ -212,7 +203,6 @@ async function main() {
 
     const msaaCount = 4;
 
-    // Create pipeline
     const pipeline = device.createRenderPipeline({
         layout: 'auto',
         vertex: {
@@ -238,7 +228,6 @@ async function main() {
         },
     });
 
-
     const msaaTexture = device.createTexture({
         size: { width: canvas.width, height: canvas.height },
         format: canvasFormat,
@@ -261,7 +250,6 @@ async function main() {
         }],
     });
 
-
     function render() {
         const eye = vec3(r * Math.sin(angle), 0, r * Math.cos(angle));
         const V = lookAt(eye, vec3(0, 0, 0), vec3(0, 1, 0));
@@ -280,7 +268,6 @@ async function main() {
         device.queue.writeBuffer(positionBuffer, 0, flatten(positions));
         device.queue.writeBuffer(indicesBuffer, 0, indices);
 
-        // Create a render pass in a command buffer and submit it
         const encoder = device.createCommandEncoder();
         const pass = encoder.beginRenderPass({
             colorAttachments: [{
@@ -298,7 +285,6 @@ async function main() {
             }
         });
 
-        // Insert render pass commands here
         pass.setPipeline(pipeline);
         pass.setIndexBuffer(indicesBuffer, 'uint32');
         pass.setVertexBuffer(0, positionBuffer);

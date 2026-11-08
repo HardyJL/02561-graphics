@@ -12,17 +12,17 @@ struct VSOut {
 
 @vertex
 fn main_vs(
-  @location(0) inPos : vec3f,    // input position (model space)
-  @location(1) inColor : vec4f   // per-vertex RGBA color
+  @location(0) inPos : vec3f,
+  @location(1) inColor : vec4f
 ) -> VSOut {
   var out : VSOut;
-  out.position = U.mvp * vec4f(inPos, 1.0); // transform to clip space
-  out.color = inColor;                      // pass color through
+  out.position = U.mvp * vec4f(inPos, 1.0);
+  out.color = inColor;
   return out;
 }
 
 @fragment
 fn main_fs(@location(0) c : vec4f) -> @location(0) vec4f {
-  // Output interpolated color
+
   return c;
 }

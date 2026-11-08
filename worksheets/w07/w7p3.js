@@ -1,6 +1,5 @@
 "use strict";
 
-// Sphere subdivision
 function subdivideSphere(positions, indices) {
   const triangles = indices.length / 3;
   const newIndices = [];
@@ -28,7 +27,6 @@ function subdivideSphere(positions, indices) {
   return newIndices;
 }
 
-// UI helpers
 function getOptions() {
   return {
     mipmapEnabled: document.getElementById("toggle-mipmap").checked,
@@ -66,7 +64,6 @@ async function loadCubemapWithFallback(files) {
   throw lastErr ?? new Error("Cubemap load failed.");
 }
 
-// Main
 async function main() {
   const adapter = await navigator.gpu.requestAdapter();
   if (!adapter) throw new Error("WebGPU adapter not available.");
@@ -77,7 +74,6 @@ async function main() {
   const canvasFormat = navigator.gpu.getPreferredCanvasFormat();
   context.configure({ device, format: canvasFormat, alphaMode: "opaque" });
 
-  // Background quad
   const zFar = 0.9999;
   const bgPositions = [
     vec3(-1, -1, zFar),
@@ -87,7 +83,6 @@ async function main() {
   ];
   const bgIndices = new Uint32Array([0, 1, 2, 0, 2, 3]);
 
-  // Sphere geometry
   const M_SQRT2 = Math.sqrt(2.0);
   const M_SQRT6 = Math.sqrt(6.0);
 
@@ -110,7 +105,6 @@ async function main() {
     sphereIndices = new Uint32Array(subdivideSphere(spherePositions, sphereIndices));
   }
 
-  // Buffer helpers
   function makeVB(vec3Array) {
     const b = device.createBuffer({
       size: sizeof["vec3"] * vec3Array.length,
@@ -135,12 +129,10 @@ async function main() {
   const sphereVB = makeVB(spherePositions);
   const sphereIB = makeIB(sphereIndices);
 
-  // Load WGSL
   const wgslFile = document.getElementById("wgsl").src;
   const wgslCode = await fetch(wgslFile, { cache: "reload" }).then(r => r.text());
   const shader = device.createShaderModule({ code: wgslCode });
 
-  // MSAA + Depth
   const msaaCount = 4;
 
   const msaaTexture = device.createTexture({
@@ -157,7 +149,6 @@ async function main() {
     usage: GPUTextureUsage.RENDER_ATTACHMENT,
   });
 
-  // Pipelines
   const vLayout = {
     arrayStride: sizeof["vec3"],
     attributes: [{ shaderLocation: 0, offset: 0, format: "float32x3" }],
@@ -181,7 +172,6 @@ async function main() {
     depthStencil: { depthWriteEnabled: true, depthCompare: "less", format: "depth24plus" },
   });
 
-  // Cubemap setup
   const cubemapFiles = [
     "cm_left.png", "cm_right.png", "cm_top.png", "cm_bottom.png", "cm_back.png", "cm_front.png"
   ];
@@ -208,7 +198,6 @@ async function main() {
 
   generateMipmap(device, cubeTex);
 
-  // Uniform setup
   const OFF_MVP = 0;
   const OFF_MTEX = sizeof["mat4"];
   const OFF_EYE = sizeof["mat4"] * 2;
@@ -226,7 +215,6 @@ async function main() {
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
 
-  // Resources
   let sampler = null, cubeView = null, bgBind = null, spBind = null;
 
   function rebuildSamplerViewAndBindGroups() {
@@ -270,7 +258,6 @@ async function main() {
 
   rebuildSamplerViewAndBindGroups();
 
-  // Matrices / Camera
   const Mst = mat4(
     1.0, 0.0, 0.0, 0.0,
     0.0, 1.0, 0.0, 0.0,
@@ -328,14 +315,12 @@ async function main() {
       },
     });
 
-    // Draw background
     pass.setPipeline(pipelineBg);
     pass.setBindGroup(0, bgBind);
     pass.setVertexBuffer(0, bgVB);
     pass.setIndexBuffer(bgIB, "uint32");
     pass.drawIndexed(bgIndices.length);
 
-    // Draw sphere
     pass.setPipeline(pipelineSphere);
     pass.setBindGroup(0, spBind);
     pass.setVertexBuffer(0, sphereVB);
@@ -346,7 +331,6 @@ async function main() {
     device.queue.submit([encoder.finish()]);
   }
 
-  // Animation
   let shouldAnimate = false;
   let lastTime = performance.now();
 

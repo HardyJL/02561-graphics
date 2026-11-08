@@ -1,7 +1,7 @@
 "use strict";
 
 function subdivideSphere(positions, indices) {
-  // split each triangle into 4 (no midpoint reuse)
+
   const triangles = indices.length / 3;
   const newIndices = [];
 
@@ -30,7 +30,7 @@ function subdivideSphere(positions, indices) {
 }
 
 function getOptions() {
-  // read UI state
+
   return {
     mipmapEnabled: document.getElementById("toggle-mipmap").checked,
     wrappingMode: document.getElementById("texture-wrapping").value,
@@ -41,13 +41,13 @@ function getOptions() {
 }
 
 function wireUI(onChange) {
-  // re-render when UI changes
+
   const ids = ["toggle-mipmap", "texture-wrapping", "mag-filter", "min-filter", "mipmap-filter"];
   for (const id of ids) document.getElementById(id).onchange = onChange;
 }
 
 async function loadImageBitmap(url) {
-  // fetch + createImageBitmap (no color conversion)
+
   const resp = await fetch(url);
   if (!resp.ok) throw new Error(`Failed to load: ${url}`);
   const blob = await resp.blob();
@@ -66,7 +66,6 @@ async function main() {
   const canvasFormat = navigator.gpu.getPreferredCanvasFormat();
   context.configure({ device, format: canvasFormat, alphaMode: "opaque" });
 
-  // ---------- sphere base (tetrahedron) ----------
   const M_SQRT2 = Math.sqrt(2.0);
   const M_SQRT6 = Math.sqrt(6.0);
 
@@ -89,7 +88,6 @@ async function main() {
     indices = new Uint32Array(subdivideSphere(positions, indices));
   }
 
-  // ---------- buffers ----------
   const positionBuffer = device.createBuffer({
     size: sizeof["vec3"] * positions.length,
     usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
@@ -97,12 +95,11 @@ async function main() {
   device.queue.writeBuffer(positionBuffer, 0, flatten(positions));
 
   const indexBuffer = device.createBuffer({
-    size: indices.byteLength, // uint32 indices
+    size: indices.byteLength,
     usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST,
   });
   device.queue.writeBuffer(indexBuffer, 0, indices);
 
-  // ---------- matrices ----------
   const bgcolor = vec4(0, 0, 0, 1);
 
   const Mst = mat4(
@@ -116,11 +113,10 @@ async function main() {
   const M = mat4();
 
   const uniformBuffer = device.createBuffer({
-    size: 64, // mat4
+    size: 64,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
 
-  // ---------- shader/pipeline ----------
   const wgslFile = document.getElementById("wgsl").src;
   const wgslCode = await fetch(wgslFile, { cache: "reload" }).then((r) => r.text());
   const shader = device.createShaderModule({ code: wgslCode });
@@ -161,7 +157,6 @@ async function main() {
     usage: GPUTextureUsage.RENDER_ATTACHMENT,
   });
 
-  // ---------- cubemap texture ----------
   const cubemapFiles = [
     "../textures/cm_right.png",
     "../textures/cm_left.png",
@@ -195,7 +190,6 @@ async function main() {
 
   generateMipmap(device, cubeTex);
 
-  // sampler/view updated from UI
   let sampler = null;
   let cubeView = null;
 
@@ -222,7 +216,6 @@ async function main() {
 
   updateSamplerAndView();
 
-  // ---------- orbit animation ----------
   const r = 4.0;
   let angle = 0.0;
 
@@ -237,13 +230,12 @@ async function main() {
   };
 
   function render() {
-    // camera
+
     const eye = vec3(r * Math.sin(angle), 0.0, r * Math.cos(angle));
     const V = lookAt(eye, vec3(0, 0, 0), vec3(0, 1, 0));
     const mvp = mult(projection, mult(V, M));
     device.queue.writeBuffer(uniformBuffer, 0, flatten(mvp));
 
-    // bind group
     const bindGroup = device.createBindGroup({
       layout: pipeline.getBindGroupLayout(0),
       entries: [
@@ -253,7 +245,6 @@ async function main() {
       ],
     });
 
-    // render pass
     const encoder = device.createCommandEncoder();
     const pass = encoder.beginRenderPass({
       colorAttachments: [{

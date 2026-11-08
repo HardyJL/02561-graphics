@@ -1,20 +1,18 @@
 "use strict";
 
-// Subdivision sphere: tetrahedron -> subdivide -> normalize to unit sphere
-
 function edgeKey(i, j) {
-  // Stable key for an undirected edge (i,j)
+
   return (i < j) ? `${i}_${j}` : `${j}_${i}`;
 }
 
 function subdivideOnce(positions, indices) {
-  // Create a refined mesh (4 triangles for each original triangle)
-  const newPositions = positions.slice();   // copy vec3 array
+
+  const newPositions = positions.slice();
   const newIndices = [];
-  const cache = new Map();                  // edgeKey -> midpoint vertex index
+  const cache = new Map();
 
   function getMid(i0, i1) {
-    // Midpoint on the unit sphere (cached so shared edges reuse vertices)
+
     const key = edgeKey(i0, i1);
     if (cache.has(key)) return cache.get(key);
 
@@ -46,7 +44,7 @@ function subdivideOnce(positions, indices) {
 }
 
 function buildSphere(level, basePositions, baseIndices) {
-  // Repeatedly subdivide starting from the tetrahedron
+
   let pos = basePositions.slice();
   let ind = new Uint32Array(baseIndices);
 
@@ -58,7 +56,6 @@ function buildSphere(level, basePositions, baseIndices) {
   return { positions: pos, indices: ind };
 }
 
-// Closed-form upper bounds for tetrahedron subdivision
 function maxCounts(maxLevel) {
   const pow = 4 ** maxLevel;
   const maxVertexCount = 2 * pow + 2;
@@ -67,7 +64,7 @@ function maxCounts(maxLevel) {
 }
 
 async function main() {
-  // WebGPU setup (request high-performance adapter)
+
   const gpu = navigator.gpu;
   const adapter = await gpu.requestAdapter({ powerPreference: "high-performance" });
   const device = await adapter.requestDevice();
@@ -82,7 +79,6 @@ async function main() {
     alphaMode: "opaque",
   });
 
-  // Base tetrahedron (normalized to unit sphere)
   const M_SQRT2 = Math.sqrt(2.0);
   const M_SQRT6 = Math.sqrt(6.0);
 
@@ -100,18 +96,16 @@ async function main() {
     0, 2, 3,
   ]);
 
-  // UI state
   const maxSubdivisions = 8;
   let subdivisions = 0;
 
   const valueText = document.getElementById("value");
   valueText.textContent = subdivisions;
 
-  // Pre-allocate GPU buffers using worst-case counts
   const { maxVertexCount, maxIndexCount } = maxCounts(maxSubdivisions);
 
-  const maxVertexBytes = maxVertexCount * 3 * 4; // vec3 -> 3 floats
-  const maxIndexBytes  = maxIndexCount * 4;      // uint32
+  const maxVertexBytes = maxVertexCount * 3 * 4;
+  const maxIndexBytes  = maxIndexCount * 4;
 
   const positionBuffer = device.createBuffer({
     size: maxVertexBytes,
@@ -132,7 +126,6 @@ async function main() {
     }],
   };
 
-  // Depth buffer (Z-buffer)
   const depthFormat = "depth24plus";
   let depthTexture = device.createTexture({
     size: { width: canvas.width, height: canvas.height },
@@ -140,10 +133,9 @@ async function main() {
     usage: GPUTextureUsage.RENDER_ATTACHMENT,
   });
 
-  // Clear color
   const bgcolor = vec4(0.3921, 0.5843, 0.9294, 1.0);
 
-  // Depth mapping: MV.js helpers often assume NDC z in [-1,1], WebGPU uses [0,1]
+  // MV.js projections assume clip z in [-1, 1]; WebGPU expects [0, 1].
   const Mst = mat4(
     1.0, 0.0, 0.0, 0.0,
     0.0, 1.0, 0.0, 0.0,
@@ -151,7 +143,6 @@ async function main() {
     0.0, 0.0, 0.0, 1.0
   );
 
-  // Projection + view + model
   let P = perspective(45, canvas.width / canvas.height, 0.1, 100.0);
   P = mult(Mst, P);
 
@@ -161,14 +152,12 @@ async function main() {
 
   const mvp = mult(P, mult(V, M));
 
-  // Uniform buffer (MVP matrix)
   const uniformBuffer = device.createBuffer({
     size: sizeof["mat4"],
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   device.queue.writeBuffer(uniformBuffer, 0, flatten(mvp));
 
-  // Load WGSL + create pipeline (with depth testing)
   const wgslfile = document.getElementById("wgsl").src;
   const wgslcode = await fetch(wgslfile, { cache: "reload" }).then(r => r.text());
   const wgsl = device.createShaderModule({ code: wgslcode });
@@ -198,12 +187,11 @@ async function main() {
     entries: [{ binding: 0, resource: { buffer: uniformBuffer } }],
   });
 
-  // Current mesh CPU data
   let positions = [];
   let indices = new Uint32Array([]);
 
   function updateMeshAndUpload() {
-    // Build mesh for current subdivision level and upload to GPU buffers
+
     const mesh = buildSphere(subdivisions, basePositions, baseIndices);
     positions = mesh.positions;
     indices = mesh.indices;
@@ -213,7 +201,7 @@ async function main() {
   }
 
   function render() {
-    // Clear + draw indexed triangles with depth testing
+
     const encoder = device.createCommandEncoder();
 
     const pass = encoder.beginRenderPass({
@@ -241,7 +229,6 @@ async function main() {
     device.queue.submit([encoder.finish()]);
   }
 
-  // UI handlers: +/- subdivision level
   document.getElementById("plus").onclick = () => {
     if (subdivisions < maxSubdivisions) {
       subdivisions++;
@@ -260,7 +247,6 @@ async function main() {
     }
   };
 
-  // First draw
   updateMeshAndUpload();
   render();
 }

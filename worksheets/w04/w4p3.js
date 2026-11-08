@@ -1,20 +1,18 @@
 "use strict";
 
-// Sphere subdivision: tetrahedron -> subdivide -> normalize midpoints to unit sphere
-
 function edgeKey(i, j) {
-  // Stable key for an undirected edge (i,j)
+
   return (i < j) ? `${i}_${j}` : `${j}_${i}`;
 }
 
 function subdivideOnce(positions, indices) {
-  // Subdivide each triangle into 4 smaller triangles
+
   const newPositions = positions.slice();
   const newIndices = [];
-  const cache = new Map(); // edgeKey -> midpointIndex
+  const cache = new Map();
 
   function midpointIndex(i0, i1) {
-    // Create/reuse midpoint vertex and project to unit sphere
+
     const key = edgeKey(i0, i1);
     if (cache.has(key)) return cache.get(key);
 
@@ -46,7 +44,7 @@ function subdivideOnce(positions, indices) {
 }
 
 function buildSphere(level, basePositions, baseIndices) {
-  // Apply subdivision "level" times
+
   let pos = basePositions.slice();
   let ind = new Uint32Array(baseIndices);
 
@@ -59,7 +57,7 @@ function buildSphere(level, basePositions, baseIndices) {
 }
 
 async function main() {
-  // WebGPU init
+
   const gpu = navigator.gpu;
   const adapter = await gpu.requestAdapter();
   const device = await adapter.requestDevice();
@@ -70,7 +68,6 @@ async function main() {
 
   context.configure({ device, format: canvasFormat });
 
-  // Base tetrahedron (normalized)
   const M_SQRT2 = Math.sqrt(2.0);
   const M_SQRT6 = Math.sqrt(6.0);
 
@@ -88,18 +85,16 @@ async function main() {
     0, 2, 3,
   ]);
 
-  // UI state
   const maxSubdivisions = 8;
   let subdivisions = 0;
 
   const valueText = document.getElementById("value");
   valueText.textContent = subdivisions;
 
-  // Buffer sizing (safe upper bounds)
   const maxIndexCount = 12 * (4 ** maxSubdivisions);
-  const maxIndexBytes = 4 * maxIndexCount;      // uint32
-  const maxVertexCount = maxIndexCount;         // conservative upper bound
-  const maxVertexBytes = 4 * 3 * maxVertexCount; // vec3f
+  const maxIndexBytes = 4 * maxIndexCount;
+  const maxVertexCount = maxIndexCount;
+  const maxVertexBytes = 4 * 3 * maxVertexCount;
 
   const positionBuffer = device.createBuffer({
     size: maxVertexBytes,
@@ -116,7 +111,6 @@ async function main() {
     attributes: [{ format: "float32x3", offset: 0, shaderLocation: 0 }],
   };
 
-  // Camera + projection (WebGPU depth range fix)
   const bgcolor = vec4(0.3921, 0.5843, 0.9294, 1.0);
 
   const Mst = mat4(
@@ -136,7 +130,6 @@ async function main() {
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
 
-  // WGSL + pipeline (depth + culling + MSAA)
   const wgslfile = document.getElementById("wgsl").src;
   const wgslcode = await fetch(wgslfile, { cache: "reload" }).then(r => r.text());
   const wgsl = device.createShaderModule({ code: wgslcode });
@@ -173,7 +166,6 @@ async function main() {
     entries: [{ binding: 0, resource: { buffer: uniformBuffer } }],
   });
 
-  // MSAA + depth textures
   const msaaTexture = device.createTexture({
     size: { width: canvas.width, height: canvas.height },
     format: canvasFormat,
@@ -188,12 +180,11 @@ async function main() {
     usage: GPUTextureUsage.RENDER_ATTACHMENT,
   });
 
-  // Current mesh buffers (CPU-side)
   let positions = [];
   let indices = new Uint32Array([]);
 
   function updateMesh() {
-    // Rebuild mesh and upload (buffers are preallocated)
+
     const mesh = buildSphere(subdivisions, basePositions, baseIndices);
     positions = mesh.positions;
     indices = mesh.indices;
@@ -202,7 +193,6 @@ async function main() {
     device.queue.writeBuffer(indicesBuffer, 0, indices);
   }
 
-  // Orbit camera animation
   let shouldAnimate = false;
   const animBtn = document.getElementById("toggle-animate");
 
@@ -215,7 +205,7 @@ async function main() {
   };
 
   function writeMVP() {
-    // Simple orbit camera around the origin
+
     const eye = vec3(
       orbit.r * Math.sin(orbit.angle),
       orbit.y,
@@ -227,7 +217,7 @@ async function main() {
   }
 
   function render() {
-    // Update MVP and draw the indexed sphere
+
     writeMVP();
 
     const encoder = device.createCommandEncoder();
@@ -258,7 +248,7 @@ async function main() {
   }
 
   function animate(t) {
-    // Advance orbit angle and redraw
+
     const dt = (t - orbit.lastT) / 1000.0;
     orbit.lastT = t;
     orbit.angle += orbit.speed * dt;
@@ -268,7 +258,6 @@ async function main() {
     if (shouldAnimate) requestAnimationFrame(animate);
   }
 
-  // UI handlers
   document.getElementById("plus").onclick = () => {
     if (subdivisions < maxSubdivisions) {
       subdivisions++;
@@ -288,14 +277,13 @@ async function main() {
   };
 
   animBtn.onclick = () => {
-    // Toggle animation loop
+
     shouldAnimate = !shouldAnimate;
     animBtn.textContent = shouldAnimate ? "Animate: ON" : "Animate: OFF";
     orbit.lastT = performance.now();
     if (shouldAnimate) requestAnimationFrame(animate);
   };
 
-  // First draw
   updateMesh();
   render();
 }

@@ -61,19 +61,17 @@ async function main() {
 
   const { device, context, format } = await initWebGPU(canvas);
 
-  // --- Geometry Setup: Unit Cube & Wireframe Edges ---
   const cubePositions = [
-    vec3(0, 0, 0), // 0
-    vec3(1, 0, 0), // 1
-    vec3(1, 1, 0), // 2
-    vec3(0, 1, 0), // 3
-    vec3(0, 0, 1), // 4
-    vec3(1, 0, 1), // 5
-    vec3(1, 1, 1), // 6
-    vec3(0, 1, 1), // 7
+    vec3(0, 0, 0),
+    vec3(1, 0, 0),
+    vec3(1, 1, 0),
+    vec3(0, 1, 0),
+    vec3(0, 0, 1),
+    vec3(1, 0, 1),
+    vec3(1, 1, 1),
+    vec3(0, 1, 1),
   ];
 
-  // 12 wireframe edges -> 24 line indices
   const wireframeIndices = new Uint16Array([
     0,
     1,
@@ -82,7 +80,7 @@ async function main() {
     2,
     3,
     3,
-    0, // Bottom face
+    0,
     4,
     5,
     5,
@@ -90,7 +88,7 @@ async function main() {
     6,
     7,
     7,
-    4, // Top face
+    4,
     0,
     4,
     1,
@@ -98,15 +96,13 @@ async function main() {
     2,
     6,
     3,
-    7, // Vertical pillars
+    7,
   ]);
 
-  // Per-vertex color attributes (all black)
   const vertexColors = Array.from({ length: cubePositions.length }, () =>
     vec4(0, 0, 0, 1),
   );
 
-  // --- GPU Vertex & Index Buffers ---
   const flatPositions = flatten(cubePositions);
   const flatColors = flatten(vertexColors);
 
@@ -128,7 +124,6 @@ async function main() {
     GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST,
   );
 
-  // --- Vertex Layout Definitions ---
   const positionBufferLayout = {
     arrayStride: sizeof["vec3"],
     attributes: [{ shaderLocation: 0, offset: 0, format: "float32x3" }],
@@ -139,15 +134,13 @@ async function main() {
     attributes: [{ shaderLocation: 1, offset: 0, format: "float32x4" }],
   };
 
-  // --- Camera & Transformation Matrices ---
-  const modelMatrix = translate(-0.5, -0.5, -0.5); // Center cube at origin
+  const modelMatrix = translate(-0.5, -0.5, -0.5);
 
   const cameraEye = vec3(2, 2, 2);
   const cameraTarget = vec3(0, 0, 0);
   const cameraUp = vec3(0, 1, 0);
   const viewMatrix = lookAt(cameraEye, cameraTarget, cameraUp);
 
-  // Orthographic projection + mapping depth to WebGPU [0, 1] range
   const rawProjMatrix = ortho(-1.2, 1.2, -1.2, 1.2, -5, 5);
   const webGpuDepthCorrection = mat4(
     1,
@@ -169,7 +162,6 @@ async function main() {
   );
   const projectionMatrix = mult(webGpuDepthCorrection, rawProjMatrix);
 
-  // Combined Model-View-Projection Matrix
   const mvpMatrix = mult(projectionMatrix, mult(viewMatrix, modelMatrix));
 
   const uniformBuffer = createGPUBuffer(

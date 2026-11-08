@@ -1,7 +1,7 @@
 "use strict";
 
 function subdivideSphere(positions, indices) {
-  // split each triangle into 4 (no midpoint reuse)
+
   const triangles = indices.length / 3;
   const newIndices = [];
 
@@ -10,17 +10,14 @@ function subdivideSphere(positions, indices) {
     const i1 = indices[i * 3 + 1];
     const i2 = indices[i * 3 + 2];
 
-    // new midpoint vertex indices
     const c01 = positions.length;
     const c12 = positions.length + 1;
     const c20 = positions.length + 2;
 
-    // add normalized midpoints
     positions.push(normalize(add(positions[i0], positions[i1])));
     positions.push(normalize(add(positions[i1], positions[i2])));
     positions.push(normalize(add(positions[i2], positions[i0])));
 
-    // emit 4 new triangles
     newIndices.push(
       i0,  c01, c20,
       c20, c01, c12,
@@ -33,7 +30,7 @@ function subdivideSphere(positions, indices) {
 }
 
 function subdivideIndices(indices) {
-  // rebuild index list assuming midpoint vertices are appended in order
+
   const triangles = indices.length / 3;
   const newIndices = [];
 
@@ -58,7 +55,7 @@ function subdivideIndices(indices) {
 }
 
 function courseIndices(indices) {
-  // undo one subdivision level (pick the original triangle corners)
+
   const triangles = indices.length / 12;
   const newIndices = [];
 
@@ -73,7 +70,7 @@ function courseIndices(indices) {
 }
 
 function getOptions() {
-  // read UI state
+
   return {
     mipmapEnabled: document.getElementById("toggle-mipmap").checked,
     wrappingMode: document.getElementById("texture-wrapping").value,
@@ -84,13 +81,13 @@ function getOptions() {
 }
 
 function wireUI(onChange) {
-  // rerender when UI changes
+
   const ids = ["toggle-mipmap", "texture-wrapping", "mag-filter", "min-filter", "mipmap-filter"];
   for (const id of ids) document.getElementById(id).onchange = onChange;
 }
 
 async function loadImageBitmap(url) {
-  // fetch + createImageBitmap (no color space conversion)
+
   const resp = await fetch(url);
   if (!resp.ok) throw new Error(`Failed to load image: ${url}`);
   const blob = await resp.blob();
@@ -98,7 +95,7 @@ async function loadImageBitmap(url) {
 }
 
 function makeOrbit(canvas) {
-  // simple orbit camera controller
+
   const state = {
     yaw: 0.0,
     pitch: 0.0,
@@ -158,7 +155,6 @@ async function main() {
   const canvasFormat = navigator.gpu.getPreferredCanvasFormat();
   context.configure({ device, format: canvasFormat, alphaMode: "opaque" });
 
-  // Base tetrahedron (unit sphere approx)
   const M_SQRT2 = Math.sqrt(2.0);
   const M_SQRT6 = Math.sqrt(6.0);
 
@@ -176,20 +172,17 @@ async function main() {
     0, 2, 3,
   ]);
 
-  // Subdivision state
   const maxSubdivisions = 8;
   const minSubdivisions = 0;
 
   let subdivisions = 6;
   let calculatedSubdivisions = 0;
 
-  // Build initial subdivision level
   for (let i = 0; i < subdivisions; ++i) {
     indices = new Uint32Array(subdivideSphere(positions, indices));
     calculatedSubdivisions++;
   }
 
-  // UI: subdivision count
   const valueText = document.getElementById("value");
   valueText.textContent = String(subdivisions);
 
@@ -219,7 +212,6 @@ async function main() {
     requestAnimationFrame(render);
   };
 
-  // Preallocate buffers for max subdivision
   const maxVerts = 4 * (4 ** maxSubdivisions);
   const maxIdx = 12 * (4 ** maxSubdivisions);
 
@@ -233,10 +225,8 @@ async function main() {
     usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST,
   });
 
-  // Clear color
   const bgcolor = vec4(0.0, 0.0, 0.0, 1.0);
 
-  // Depth remap (clip z -> [0,1])
   const Mst = mat4(
     1.0, 0.0, 0.0, 0.0,
     0.0, 1.0, 0.0, 0.0,
@@ -244,17 +234,14 @@ async function main() {
     0.0, 0.0, 0.0, 1.0
   );
 
-  // Projection + model
   let projection = mult(Mst, perspective(45, canvas.width / canvas.height, 0.1, 100.0));
   const M = mat4();
 
-  // Uniform buffer (mat4)
   const uniformBuffer = device.createBuffer({
     size: 64,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
 
-  // Load WGSL and build pipeline
   const wgslFile = document.getElementById("wgsl").src;
   const wgslCode = await fetch(wgslFile, { cache: "reload" }).then((r) => r.text());
   const shader = device.createShaderModule({ code: wgslCode });
@@ -295,7 +282,6 @@ async function main() {
     usage: GPUTextureUsage.RENDER_ATTACHMENT,
   });
 
-  // Load earth texture + build mip chain once
   const earthURL = "../textures/earth.jpg";
   const img = await loadImageBitmap(earthURL);
 
@@ -315,20 +301,17 @@ async function main() {
   );
   generateMipmap(device, texture);
 
-  // Sampler/view updated by UI
   let sampler = null;
   let textureView = null;
 
   function updateSamplerAndView() {
     const opt = getOptions();
 
-    // choose view mip count based on toggle
     textureView = texture.createView({
       baseMipLevel: 0,
       mipLevelCount: opt.mipmapEnabled ? mipCount : 1,
     });
 
-    // create sampler from UI
     sampler = device.createSampler({
       addressModeU: opt.wrappingMode,
       addressModeV: opt.wrappingMode,
@@ -337,13 +320,11 @@ async function main() {
       mipmapFilter: opt.mipmapEnabled ? opt.mipmapFilter : "nearest",
     });
 
-    // keep UI consistent
     document.getElementById("mipmap-filter").disabled = !opt.mipmapEnabled;
   }
 
   updateSamplerAndView();
 
-  // Orbit controller + optional auto-spin
   const orbit = makeOrbit(canvas);
 
   let shouldAnimate = false;
@@ -357,7 +338,7 @@ async function main() {
   };
 
   function computeEye() {
-    // convert yaw/pitch/radius to a camera position
+
     const r = orbit.radius;
     const cy = Math.cos(orbit.pitch);
     const sy = Math.sin(orbit.pitch);
@@ -372,17 +353,15 @@ async function main() {
   }
 
   function render() {
-    // upload current mesh
+
     device.queue.writeBuffer(positionBuffer, 0, flatten(positions));
     device.queue.writeBuffer(indexBuffer, 0, indices);
 
-    // camera MVP
     const eye = computeEye();
     const V = lookAt(eye, vec3(0, 0, 0), vec3(0, 1, 0));
     const mvp = mult(projection, mult(V, M));
     device.queue.writeBuffer(uniformBuffer, 0, flatten(mvp));
 
-    // bind uniforms + sampler + texture view
     const bindGroup = device.createBindGroup({
       layout: pipeline.getBindGroupLayout(0),
       entries: [
@@ -392,7 +371,6 @@ async function main() {
       ],
     });
 
-    // render pass
     const encoder = device.createCommandEncoder();
     const pass = encoder.beginRenderPass({
       colorAttachments: [{
@@ -421,7 +399,7 @@ async function main() {
   }
 
   function animate(t) {
-    // spin yaw over time
+
     const dt = t - lastTime;
     lastTime = t;
     orbit.yaw += dt * 0.0012;
@@ -431,17 +409,15 @@ async function main() {
   }
 
   function onUIChange() {
-    // rebuild sampler/view and redraw
+
     updateSamplerAndView();
     render();
   }
 
   wireUI(onUIChange);
 
-  // initial draw
   render();
 
-  // redraw while orbit dragging / zooming
   window.addEventListener("mousemove", () => {
     if (orbit.dragging) render();
   });

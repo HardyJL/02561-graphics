@@ -1,7 +1,7 @@
 "use strict";
 
 async function main() {
-  // --- WebGPU bootstrap ---
+
   const gpu = navigator.gpu;
   const adapter = await gpu.requestAdapter();
   const device = await adapter.requestDevice();
@@ -15,46 +15,36 @@ async function main() {
     format: canvasFormat,
   });
 
-  // --- Scene geometry (3 quads) ---
-  // 0..3   : ground quad (y = -1)
-  // 4..7   : quad A (object)
-  // 8..11  : quad B (object)
   let positions = [
-    // Ground quad
+
     vec3(-2, -1, -1),
     vec3(2, -1, -1),
     vec3(2, -1, -5),
     vec3(-2, -1, -5),
 
-    // Quad A
     vec3(0.25, -0.5, -1.25),
     vec3(0.75, -0.5, -1.25),
     vec3(0.75, -0.5, -1.75),
     vec3(0.25, -0.5, -1.75),
 
-    // Quad B
     vec3(-1, -1, -2.5),
     vec3(-1, -1, -3.0),
     vec3(-1, 0, -3.0),
     vec3(-1, 0, -2.5),
   ];
 
-  // Two triangles per quad (triangle-list)
   let indices = new Uint32Array([
-    // Ground
+
     0, 1, 2,
     0, 2, 3,
 
-    // Quad A
     4, 5, 6,
     4, 6, 7,
 
-    // Quad B
     8, 9, 10,
     8, 10, 11,
   ]);
 
-  // --- GPU buffers: positions + indices ---
   const positionBuffer = device.createBuffer({
     size: sizeof["vec3"] * positions.length,
     usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
@@ -65,30 +55,23 @@ async function main() {
     attributes: [{ format: "float32x3", offset: 0, shaderLocation: 0 }],
   };
 
-  // NOTE: index buffer size is kept exactly as in your code (no logic changes)
   const indicesBuffer = device.createBuffer({
     size: sizeof["vec3"] * indices.length,
     usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST,
   });
 
-  // --- UVs: same (0..1) mapping per quad ---
-  // 0..3   : ground UVs
-  // 4..7   : quad A UVs
-  // 8..11  : quad B UVs
   const texcoords = [
-    // Ground quad
+
     vec2(0.0, 0.0),
     vec2(1.0, 0.0),
     vec2(1.0, 1.0),
     vec2(0.0, 1.0),
 
-    // Quad A
     vec2(0.0, 0.0),
     vec2(1.0, 0.0),
     vec2(1.0, 1.0),
     vec2(0.0, 1.0),
 
-    // Quad B
     vec2(0.0, 0.0),
     vec2(1.0, 0.0),
     vec2(1.0, 1.0),
@@ -105,12 +88,10 @@ async function main() {
     attributes: [{ format: "float32x2", offset: 0, shaderLocation: 1 }],
   };
 
-  // Upload static geometry once
   device.queue.writeBuffer(positionBuffer, 0, flatten(positions));
   device.queue.writeBuffer(indicesBuffer, 0, indices);
   device.queue.writeBuffer(texcoordBuffer, 0, flatten(texcoords));
 
-  // --- Texture: ground image (xamp23.png) ---
   const filename = "../textures/xamp23.png";
   const response = await fetch(filename);
   const blob = await response.blob();
@@ -131,7 +112,6 @@ async function main() {
     { width: img.width, height: img.height }
   );
 
-  // Sampler for the ground texture (linear filtering, clamp)
   textureGround.sampler = device.createSampler({
     addressModeU: "clamp-to-edge",
     addressModeV: "clamp-to-edge",
@@ -139,7 +119,6 @@ async function main() {
     magFilter: "linear",
   });
 
-  // --- Texture: 1x1 red (used for objects + shadows) ---
   const textureRed = device.createTexture({
     size: [1, 1, 1],
     format: "rgba8unorm",
@@ -160,12 +139,8 @@ async function main() {
     magFilter: "linear",
   });
 
-  // --- Clear color ---
   const bgcolor = vec4(0.3921, 0.5843, 0.9294, 1.0);
 
-  // --- Uniform buffers ---
-  // uniformBuffer: main MVP + visibility scalar (padded)
-  // uniformBufferShadow: shadow MVP + visibility scalar (padded)
   const uniformBuffer = device.createBuffer({
     size: sizeof["mat4"] + 4 * 4,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
@@ -176,7 +151,6 @@ async function main() {
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
 
-  // --- Projection setup (MV.js uses NDC z in [-1,1], WebGPU wants [0,1]) ---
   const Mst = mat4(
     1.0, 0.0, 0.0, 0.0,
     0.0, 1.0, 0.0, 0.0,
@@ -191,19 +165,16 @@ async function main() {
   let projection = perspective(fov, canvas.width / canvas.height, 1, 20);
   projection = mult(Mst, projection);
 
-  const V = mat4(); // identity view (camera at origin, looking down -Z in this setup)
+  const V = mat4();
   const mvp = mult(projection, mult(V, M));
 
-  // Initialize main uniforms
   device.queue.writeBuffer(uniformBuffer, 0, flatten(mvp));
   device.queue.writeBuffer(uniformBuffer, sizeof["mat4"], new Float32Array([1.0]));
 
-  // --- Shaders ---
   const wgslfile = document.getElementById("wgsl").src;
   const wgslcode = await fetch(wgslfile, { cache: "reload" }).then((r) => r.text());
   const wgsl = device.createShaderModule({ code: wgslcode });
 
-  // --- Pipeline (single pipeline, different bind groups for textures) ---
   const msaaCount = 4;
 
   const pipeline = device.createRenderPipeline({
@@ -231,7 +202,6 @@ async function main() {
     },
   });
 
-  // --- MSAA + depth attachments ---
   const msaaTexture = device.createTexture({
     size: { width: canvas.width, height: canvas.height },
     format: canvasFormat,
@@ -246,8 +216,6 @@ async function main() {
     usage: GPUTextureUsage.RENDER_ATTACHMENT,
   });
 
-  // --- Bind groups (same layout, different textures/uniforms) ---
-  // Ground uses ground texture + main MVP
   const bindGroupGround = device.createBindGroup({
     layout: pipeline.getBindGroupLayout(0),
     entries: [
@@ -257,7 +225,6 @@ async function main() {
     ],
   });
 
-  // Shadows use shadow MVP + red texture (acts as "shadow color")
   const bindGroupShadows = device.createBindGroup({
     layout: pipeline.getBindGroupLayout(0),
     entries: [
@@ -267,7 +234,6 @@ async function main() {
     ],
   });
 
-  // Objects use main MVP + red texture
   const bindGroupObjects = device.createBindGroup({
     layout: pipeline.getBindGroupLayout(0),
     entries: [
@@ -277,7 +243,6 @@ async function main() {
     ],
   });
 
-  // --- Animation toggle ---
   let shouldAnimate = false;
 
   document.getElementById("toggle-animate").onclick = () => {
@@ -291,18 +256,15 @@ async function main() {
   let angle = 0;
 
   function render() {
-    // --- Build planar shadow projection matrix for plane y = -1 ---
-    const epsilon = 0.0001; // small lift to reduce z-fighting
+
+    const epsilon = 0.0001;
     const r = 2.0;
 
-    // Moving point light position
     const l = vec3(r * Math.sin(angle), 2, -2 + r * Math.cos(angle));
 
-    // Ground plane: n=(0,1,0), d=1 means y=-1 (n·x + d = 0)
     const n = vec3(0, 1, 0);
     const d = 1.0 - epsilon;
 
-    // Shadow projection matrix (classic planar shadow matrix form)
     const a = d + dot(n, l);
     const Mshadow = mat4(
       a - l[0] * n[0], -l[0] * n[1], -l[0] * n[2], -l[0] * d,
@@ -311,14 +273,11 @@ async function main() {
       -n[0], -n[1], -n[2], a - d
     );
 
-    // Shadow MVP uses same projection/view as scene
     const mvpShadow = mult(projection, mult(V, Mshadow));
 
-    // Upload shadow uniforms (MVP + visibility)
     device.queue.writeBuffer(uniformBufferShadow, 0, flatten(mvpShadow));
     device.queue.writeBuffer(uniformBufferShadow, sizeof["mat4"], new Float32Array([0.0]));
 
-    // --- Render pass ---
     const encoder = device.createCommandEncoder();
     const pass = encoder.beginRenderPass({
       colorAttachments: [
@@ -343,15 +302,12 @@ async function main() {
     pass.setVertexBuffer(0, positionBuffer);
     pass.setVertexBuffer(1, texcoordBuffer);
 
-    // Draw: ground (textured)
     pass.setBindGroup(0, bindGroupGround);
     pass.drawIndexed(6);
 
-    // Draw: shadow polygons (same geometry as objects, but with shadow MVP)
     pass.setBindGroup(0, bindGroupShadows);
     pass.drawIndexed(indices.length - 6, 1, 6);
 
-    // Draw: objects (red)
     pass.setBindGroup(0, bindGroupObjects);
     pass.drawIndexed(indices.length - 6, 1, 6);
 
@@ -362,7 +318,7 @@ async function main() {
   let lastTime = performance.now();
 
   function animate(timestamp) {
-    // Advance light angle
+
     angle += (timestamp - lastTime) * 0.0015;
     lastTime = timestamp;
 
@@ -371,7 +327,6 @@ async function main() {
     if (shouldAnimate) requestAnimationFrame(animate);
   }
 
-  // First frame
   render();
 }
 

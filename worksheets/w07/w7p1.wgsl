@@ -15,10 +15,8 @@ struct VSOut {
 fn main_vs(@location(0) inPos: vec3<f32>) -> VSOut {
   var out: VSOut;
 
-  // transform to clip space
   out.position = uniforms.mvp * vec4<f32>(inPos, 1.0);
 
-  // unit sphere: direction from origin acts like a normal
   out.n_world = inPos;
 
   return out;
@@ -26,7 +24,7 @@ fn main_vs(@location(0) inPos: vec3<f32>) -> VSOut {
 
 @fragment
 fn main_fs(@location(0) n_world: vec3<f32>) -> @location(0) vec4<f32> {
-  // sample cubemap using normalized direction
+
   let dir = normalize(n_world);
   return textureSample(cubeMap, mySampler, dir);
 }

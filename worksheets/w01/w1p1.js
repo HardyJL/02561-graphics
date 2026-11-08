@@ -14,7 +14,7 @@ async function main() {
         device: device,
         format: canvasFormat,
     });
-    // Create a render pass in a command buffer and submit it
+
     const encoder = device.createCommandEncoder();
     const pass = encoder.beginRenderPass({
         colorAttachments: [
@@ -26,7 +26,7 @@ async function main() {
             },
         ],
     });
-    // Insert render pass commands here
+
     pass.end();
     device.queue.submit([encoder.finish()]);
 }
