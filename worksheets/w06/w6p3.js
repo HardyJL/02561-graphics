@@ -159,10 +159,7 @@ function makeOrbit(canvas) {
 }
 
 async function main() {
-    if (!navigator.gpu) throw new Error("WebGPU not supported.");
-
     const adapter = await navigator.gpu.requestAdapter();
-    if (!adapter) throw new Error("Failed to get GPU adapter.");
     const device = await adapter.requestDevice();
 
     const canvas = document.getElementById("my-canvas");
