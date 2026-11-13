@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Week 9 - Part 3</title>
+
+        <script type="text/javascript" src="../shared/MV.js"></script>
+        <script type="text/javascript" src="../shared/OBJParser.js"></script>
+        <script type="text/javascript" src="w9p3.js"></script>
+        <script id="wgsl" type="x-shader" src="w9p3.wgsl"></script>
+    </head>
+
+    <body>
+        <h1>Week 9 - Part 3</h1>
+        <canvas id="my-canvas" width="512" height="512">
+            Please use a browser that supports HTML5 canvas.
+        </canvas>
+        <button id="toggle-animate-light">Animate Light</button>
+        <button id="toggle-animate-teapot">Animate Teapot</button>
+        <label for="emitted-radiance"><b>L</b><sub>e</sub> (Emitted):</label>
+        <input
+            type="range"
+            id="emitted-radiance"
+            min="0.0"
+            max="2.0"
+            value="1.0"
+            step="0.01"
+        />
+        <span id="val-Le">1.00</span><br />
+        <label for="ambient-radiance"><b>L</b><sub>a</sub> (Ambient):</label>
+        <input
+            type="range"
+            id="ambient-radiance"
+            min="0.0"
+            max="1.0"
+            value="0.25"
+            step="0.01"
+        />
+        <span id="val-La">0.25</span><br />
+        <label for="diffuse"><i>k</i><sub>d</sub> (Diffuse):</label>
+        <input
+            type="range"
+            id="diffuse"
+            min="0.0"
+            max="1.0"
+            value="1.0"
+            step="0.01"
+        />
+        <span id="val-kd">1.00</span><br />
+        <label for="specular"><i>k</i><sub>s</sub> (Specular):</label>
+        <input
+            type="range"
+            id="specular"
+            min="0.0"
+            max="1.0"
+            value="1.0"
+            step="0.01"
+        />
+        <span id="val-ks">1.00</span><br />
+        <label for="shininess">Shininess (<i>s</i>):</label>
+        <input
+            type="range"
+            id="shininess"
+            min="0.0"
+            max="1000.0"
+            value="120.0"
+            step="1.0"
+        />
+        <span id="val-s">120</span><br />
+        <script>
+            (function () {
+                const bind = (id, out, fmt = (v) => Number(v).toFixed(2)) => {
+                    const el = document.getElementById(id);
+                    const t = document.getElementById(out);
+                    if (!el || !t) return;
+                    const update = () => (t.textContent = fmt(el.value));
+                    el.addEventListener("input", update);
+                    update();
+                };
+                bind("emitted-radiance", "val-Le");
+                bind("ambient-radiance", "val-La");
+                bind("diffuse", "val-kd");
+                bind("specular", "val-ks");
+                bind("shininess", "val-s", (v) =>
+                    String(Math.round(Number(v))),
+                );
+            })();
+        </script>
+    </body>
+</html>
