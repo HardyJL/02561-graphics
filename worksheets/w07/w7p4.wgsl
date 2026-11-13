@@ -14,12 +14,14 @@ const pi = radians(180.0);
 @group(0) @binding(4) var normalMap: texture_2d<f32>;
 
 struct VSOut {
-    @builtin(position) position: vec4f,
-    @location(0) texCoord: vec4f,
+    @builtin(position)
+    position: vec4f,
+    @location(0)
+    texCoord: vec4f,
 }
 
 @vertex
-fn main_vs(@location(0) inPos: vec4f, @builtin(instance_index) instance: u32) -> VSOut {
+fn main_vs(@location(0)inPos: vec4f, @builtin(instance_index) instance: u32) -> VSOut {
     var vsOut: VSOut;
 
     vsOut.position = uniforms.mvp * inPos;
@@ -30,15 +32,15 @@ fn main_vs(@location(0) inPos: vec4f, @builtin(instance_index) instance: u32) ->
 
 fn rotate_to_normal(n: vec3f, v: vec3f) -> vec3f {
     let sgn_nz = sign(n.z + 1.0e-16);
-    let a = - 1.0 / (1.0 + abs(n.z));
+    let a = -1.0 / (1.0 + abs(n.z));
     let b = n.x * n.y * a;
-    return vec3f(1.0 + n.x * n.x * a, b, - sgn_nz * n.x) * v.x
-         + vec3f(sgn_nz * b, sgn_nz * (1.0 + n.y * n.y * a), - n.y) * v.y
+    return vec3f(1.0 + n.x * n.x * a, b, -sgn_nz * n.x) * v.x
+         + vec3f(sgn_nz * b, sgn_nz * (1.0 + n.y * n.y * a), -n.y) * v.y
          + n * v.z;
 }
 
 @fragment
-fn main_fs(@location(0) texCoord: vec4f) -> @location(0) vec4f {
+fn main_fs(@location(0)texCoord: vec4f) -> @location(0) vec4f {
 
     let u = 0.5 - atan2(texCoord.z, texCoord.x) / (2.0 * pi);
     let v = 0.5 + acos(texCoord.y) / pi;

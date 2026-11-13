@@ -13,15 +13,19 @@ struct Uniforms {
 var<uniform> uniforms: Uniforms;
 
 struct VSOut {
-    @builtin(position) position: vec4f,
-    @location(0) inPos: vec4f,
-    @location(1) color: vec4f,
-    @location(2) normal: vec4f,
+    @builtin(position)
+    position: vec4f,
+    @location(0)
+    inPos: vec4f,
+    @location(1)
+    color: vec4f,
+    @location(2)
+    normal: vec4f,
 }
 
 @vertex
 fn main_vs(
-    @location(0) inPos: vec4f,
+    @location(0)inPos: vec4f,
     @location(1) color: vec4f,
     @location(2) normal: vec4f,
     @builtin(instance_index) instance: u32
@@ -38,7 +42,7 @@ fn main_vs(
 
 @fragment
 fn main_fs(
-    @location(0) inPos: vec4f,
+    @location(0)inPos: vec4f,
     @location(1) color: vec4f,
     @location(2) normal: vec4f
 ) -> @location(0) vec4f {
@@ -51,8 +55,8 @@ fn main_fs(
     let k_s = vec3f(1, 1, 1) * uniforms.k_s;
 
     // light direction
-    const l_e = vec3f(0, 0, - 1);
-    const omega_i = - l_e;
+    const l_e = vec3f(0, 0, -1);
+    const omega_i = -l_e;
     let L_e = vec3f(1, 1, 1) * uniforms.L_e;
     let L_i = L_e;
     let L_a = vec3f(1, 1, 1) * uniforms.L_a;

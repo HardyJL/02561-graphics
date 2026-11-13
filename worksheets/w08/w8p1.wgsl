@@ -1,5 +1,4 @@
 struct Uniforms {
-
     mvp: mat4x4f,
 }
 
@@ -13,16 +12,17 @@ var ourSampler: sampler;
 var ourTexture: texture_2d<f32>;
 
 struct VSOut {
+    @builtin(position)
+    position: vec4f,
 
-    @builtin(position) position: vec4f,
-
-    @location(0) texCoord: vec2f,
+    @location(0)
+    texCoord: vec2f,
 }
 
 @vertex
 fn main_vs(
 
-    @location(0) inPos: vec4f,
+    @location(0)inPos: vec4f,
 
     @location(1) texCoord: vec2f,
 
@@ -40,7 +40,7 @@ fn main_vs(
 @fragment
 fn main_fs(
 
-    @location(0) texCoords: vec2f
+    @location(0)texCoords: vec2f
 ) -> @location(0) vec4f {
 
     return textureSample(ourTexture, ourSampler, texCoords);

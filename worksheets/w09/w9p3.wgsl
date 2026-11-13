@@ -1,4 +1,3 @@
-
 struct Uniforms {
     mvp: mat4x4f,
     model: mat4x4f,
@@ -32,7 +31,7 @@ fn shadowVisibility(worldPos: vec4f) -> f32 {
 
     let lightClip = uniforms.light_mvp * worldPos;
 
-    if (lightClip.w <= 0.0) {
+    if lightClip.w <= 0.0 {
         return 1.0;
     }
 
@@ -42,8 +41,8 @@ fn shadowVisibility(worldPos: vec4f) -> f32 {
         0.5 - lightNdc.y * 0.5
     );
 
-    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0
-        || lightNdc.z < 0.0 || lightNdc.z > 1.0) {
+    if uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0
+        || lightNdc.z < 0.0 || lightNdc.z > 1.0 {
         return 1.0;
     }
 
@@ -58,14 +57,17 @@ fn shadowVisibility(worldPos: vec4f) -> f32 {
 }
 
 struct VSOutGround {
-    @builtin(position) position: vec4f,
-    @location(0) texCoord: vec2f,
-    @location(1) worldPos: vec4f,
+    @builtin(position)
+    position: vec4f,
+    @location(0)
+    texCoord: vec2f,
+    @location(1)
+    worldPos: vec4f,
 }
 
 @vertex
 fn main_vs_ground(
-    @location(0) inPos: vec4f,
+    @location(0)inPos: vec4f,
     @location(3) texCoord: vec2f,
     @builtin(instance_index) instance: u32
 ) -> VSOutGround {
@@ -80,7 +82,7 @@ fn main_vs_ground(
 
 @fragment
 fn main_fs_ground(
-    @location(0) texCoords: vec2f,
+    @location(0)texCoords: vec2f,
     @location(1) worldPos: vec4f
 ) -> @location(0) vec4f {
 
@@ -94,16 +96,21 @@ fn main_fs_ground(
 }
 
 struct VSOut {
-    @builtin(position) position: vec4f,
-    @location(0) inPos: vec4f,
-    @location(1) color: vec4f,
-    @location(2) normal: vec4f,
-    @location(3) worldPos: vec4f,
+    @builtin(position)
+    position: vec4f,
+    @location(0)
+    inPos: vec4f,
+    @location(1)
+    color: vec4f,
+    @location(2)
+    normal: vec4f,
+    @location(3)
+    worldPos: vec4f,
 }
 
 @vertex
 fn main_vs_teapot(
-    @location(0) inPos: vec4f,
+    @location(0)inPos: vec4f,
     @location(1) color: vec4f,
     @location(2) normal: vec4f,
     @builtin(instance_index) instance: u32
@@ -122,7 +129,7 @@ fn main_vs_teapot(
 
 @fragment
 fn main_fs_teapot(
-    @location(0) inPos: vec4f,
+    @location(0)inPos: vec4f,
     @location(1) color: vec4f,
     @location(2) normal: vec4f,
     @location(3) worldPos: vec4f
@@ -164,11 +171,12 @@ fn main_fs_teapot(
 }
 
 struct VSOutShadow {
-    @builtin(position) position: vec4f,
+    @builtin(position)
+    position: vec4f,
 }
 
 @vertex
-fn main_vs_shadow(@location(0) inPos: vec4f) -> VSOutShadow {
+fn main_vs_shadow(@location(0)inPos: vec4f) -> VSOutShadow {
     var vsOut: VSOutShadow;
 
     vsOut.position = uniforms.mvp * inPos;
@@ -177,7 +185,7 @@ fn main_vs_shadow(@location(0) inPos: vec4f) -> VSOutShadow {
 }
 
 @fragment
-fn main_fs_shadow(@builtin(position) position: vec4f) -> @location(0) vec4f {
+fn main_fs_shadow(@builtin(position)position: vec4f) -> @location(0) vec4f {
 
     // Store the fragment depth directly in the red channel.
     return vec4f(position.z, 0.0, 0.0, 1.0);

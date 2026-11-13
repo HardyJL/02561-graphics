@@ -41,12 +41,16 @@ var<uniform> uniforms: Uniforms;
 // ============================================================
 struct VSOut {
     // Clip-space position used by the rasterizer.
-    @builtin(position) position: vec4f,
+    @builtin(position)
+    position: vec4f,
 
     // Carry per-vertex data to the fragment shader (interpolated across triangles).
-    @location(0) inPos: vec4f,
-    @location(1) color: vec4f,
-    @location(2) normal: vec4f,
+    @location(0)
+    inPos: vec4f,
+    @location(1)
+    color: vec4f,
+    @location(2)
+    normal: vec4f,
 };
 
 // ============================================================
@@ -56,7 +60,7 @@ struct VSOut {
 // then passes the attributes forward for lighting in the fragment stage.
 @vertex
 fn main_vs(
-    @location(0) inPos: vec4f,
+    @location(0)inPos: vec4f,
     @location(1) color: vec4f,
     @location(2) normal: vec4f,
     @builtin(instance_index) instance: u32
@@ -85,7 +89,7 @@ fn main_vs(
 // - Specular (Phong):  k_s * L * max(dot(r, v), 0)^s
 @fragment
 fn main_fs(
-    @location(0) inPos: vec4f,
+    @location(0)inPos: vec4f,
     @location(1) color: vec4f,
     @location(2) normal: vec4f
 ) -> @location(0) vec4f {

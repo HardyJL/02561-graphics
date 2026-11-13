@@ -33,21 +33,9 @@ async function loadShaderModule(device, scriptId) {
 
 async function main() {
     const gpu = navigator.gpu;
-    if (!gpu) {
-        throw new Error("WebGPU is not supported by your browser.");
-    }
-
     const adapter = await gpu.requestAdapter();
-    if (!adapter) {
-        throw new Error("Failed to request WebGPU adapter.");
-    }
-
     const device = await adapter.requestDevice();
     const canvas = document.getElementById("my-canvas");
-    if (!canvas) {
-        console.error("Canvas element '#my-canvas' not found.");
-        return;
-    }
 
     const context = canvas.getContext("webgpu");
     const canvasFormat = navigator.gpu.getPreferredCanvasFormat();

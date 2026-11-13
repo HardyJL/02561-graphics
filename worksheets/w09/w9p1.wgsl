@@ -1,5 +1,3 @@
-
-
 struct Uniforms {
     mvp: mat4x4f,
     model: mat4x4f,
@@ -23,13 +21,15 @@ var ourSampler: sampler;
 var ourTexture: texture_2d<f32>;
 
 struct VSOutGround {
-    @builtin(position) position: vec4f,
-    @location(0) texCoord: vec2f,
+    @builtin(position)
+    position: vec4f,
+    @location(0)
+    texCoord: vec2f,
 }
 
 @vertex
 fn main_vs_ground(
-    @location(0) inPos: vec4f,
+    @location(0)inPos: vec4f,
     @location(3) texCoord: vec2f,
     @builtin(instance_index) instance: u32
 ) -> VSOutGround {
@@ -43,22 +43,26 @@ fn main_vs_ground(
 }
 
 @fragment
-fn main_fs_ground(@location(0) texCoords: vec2f) -> @location(0) vec4f {
+fn main_fs_ground(@location(0)texCoords: vec2f) -> @location(0) vec4f {
 
     return textureSample(ourTexture, ourSampler, texCoords)
          * vec4f(uniforms.visibility, uniforms.visibility, uniforms.visibility, 1.0);
 }
 
 struct VSOut {
-    @builtin(position) position: vec4f,
-    @location(0) inPos: vec4f,
-    @location(1) color: vec4f,
-    @location(2) normal: vec4f,
+    @builtin(position)
+    position: vec4f,
+    @location(0)
+    inPos: vec4f,
+    @location(1)
+    color: vec4f,
+    @location(2)
+    normal: vec4f,
 }
 
 @vertex
 fn main_vs_teapot(
-    @location(0) inPos: vec4f,
+    @location(0)inPos: vec4f,
     @location(1) color: vec4f,
     @location(2) normal: vec4f,
     @builtin(instance_index) instance: u32
@@ -76,7 +80,7 @@ fn main_vs_teapot(
 
 @fragment
 fn main_fs_teapot(
-    @location(0) inPos: vec4f,
+    @location(0)inPos: vec4f,
     @location(1) color: vec4f,
     @location(2) normal: vec4f
 ) -> @location(0) vec4f {

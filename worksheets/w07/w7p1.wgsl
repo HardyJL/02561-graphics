@@ -1,5 +1,5 @@
 struct Uniforms {
-  mvp: mat4x4<f32>,
+    mvp: mat4x4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> uniforms: Uniforms;
@@ -7,24 +7,26 @@ struct Uniforms {
 @group(0) @binding(2) var cubeMap: texture_cube<f32>;
 
 struct VSOut {
-  @builtin(position) position: vec4<f32>,
-  @location(0) n_world: vec3<f32>,
+    @builtin(position)
+    position: vec4<f32>,
+  @location(0)
+    n_world: vec3<f32>,
 };
 
 @vertex
-fn main_vs(@location(0) inPos: vec3<f32>) -> VSOut {
-  var out: VSOut;
+fn main_vs(@location(0)inPos: vec3<f32>) -> VSOut {
+    var out: VSOut;
 
-  out.position = uniforms.mvp * vec4<f32>(inPos, 1.0);
+    out.position = uniforms.mvp * vec4<f32>(inPos, 1.0);
 
-  out.n_world = inPos;
+    out.n_world = inPos;
 
-  return out;
+    return out;
 }
 
 @fragment
-fn main_fs(@location(0) n_world: vec3<f32>) -> @location(0) vec4<f32> {
+fn main_fs(@location(0)n_world: vec3<f32>) -> @location(0) vec4<f32> {
 
-  let dir = normalize(n_world);
-  return textureSample(cubeMap, mySampler, dir);
+    let dir = normalize(n_world);
+    return textureSample(cubeMap, mySampler, dir);
 }

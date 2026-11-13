@@ -1,13 +1,10 @@
 struct Uniforms {
-
     eye: vec3f,
-
     L_e: f32,
     L_a: f32,
     k_d: f32,
     k_s: f32,
     s: f32,
-
     mvp: mat4x4f,
 };
 
@@ -15,12 +12,14 @@ struct Uniforms {
 var<uniform> uniforms: Uniforms;
 
 struct VSOut {
-    @builtin(position) position: vec4f,
-    @location(0) inPos: vec4f,
+    @builtin(position)
+    position: vec4f,
+    @location(0)
+    inPos: vec4f,
 };
 
 @vertex
-fn main_vs(@location(0) inPos: vec4f, @builtin(instance_index) instance: u32) -> VSOut {
+fn main_vs(@location(0)inPos: vec4f, @builtin(instance_index) instance: u32) -> VSOut {
     var out: VSOut;
     out.position = uniforms.mvp * inPos;
     out.inPos = inPos;
@@ -28,7 +27,7 @@ fn main_vs(@location(0) inPos: vec4f, @builtin(instance_index) instance: u32) ->
 }
 
 @fragment
-fn main_fs(@location(0) inPos: vec4f) -> @location(0) vec4f {
+fn main_fs(@location(0)inPos: vec4f) -> @location(0) vec4f {
 
     let n = normalize(inPos.xyz);
 

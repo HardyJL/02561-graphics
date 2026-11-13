@@ -1,11 +1,12 @@
-<!DOCTYPE html>
+<!doctype html>
 
 <html lang="en">
-<head><meta charset="utf-8"/>
-<title>Worksheet 1 Part 2</title>
-<script src="../shared/MV.js" type="text/javascript"></script>
-<script src="w1p2.js" type="text/javascript"></script>
-<script id="wgsl" type="x-shader">
+    <head>
+        <meta charset="utf-8" />
+        <title>Worksheet 1 Part 2</title>
+        <script src="../shared/MV.js" type="text/javascript"></script>
+        <script src="w1p2.js" type="text/javascript"></script>
+        <script id="wgsl" type="x-shader">
             @vertex
             fn main_vs(@location(0) pos: vec2f) -> @builtin(position) vec4f
             {
@@ -17,8 +18,21 @@
             return vec4f(0.0, 0.0, 0.0, 1.0);
             }
         </script>
-<meta content="width=device-width,initial-scale=1" name="viewport"/><link href="../shared/style.css" rel="stylesheet"/></head>
-<body><main class="worksheet"><header class="worksheet-header"><h1>Worksheet 1 Part 2</h1></header><div class="workspace no-controls"><div class="canvas-area"><canvas height="512" id="my-canvas" width="512">
-    Please use a browser that supports HTML5 canvas.
-  </canvas></div></div></main></body>
+        <meta content="width=device-width,initial-scale=1" name="viewport" />
+        <link href="../shared/style.css" rel="stylesheet" />
+    </head>
+    <body>
+        <main class="worksheet">
+            <header class="worksheet-header">
+                <h1>Worksheet 1 Part 2</h1>
+            </header>
+            <div class="workspace no-controls">
+                <div class="canvas-area">
+                    <canvas height="512" id="my-canvas" width="512">
+                        Please use a browser that supports HTML5 canvas.
+                    </canvas>
+                </div>
+            </div>
+        </main>
+    </body>
 </html>

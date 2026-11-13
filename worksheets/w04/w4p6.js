@@ -81,10 +81,8 @@ window.onload = function () {
 };
 async function main() {
     const gpu = navigator.gpu;
-    if (!gpu) throw new Error("WebGPU not supported.");
 
     const adapter = await gpu.requestAdapter();
-    if (!adapter) throw new Error("Failed to get GPU adapter.");
     const device = await adapter.requestDevice();
 
     const canvas = document.getElementById("my-canvas");
