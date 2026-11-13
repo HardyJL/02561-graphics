@@ -34,13 +34,10 @@ async function main() {
 
     function click_handler(ev) {
         const bounding = ev.target.getBoundingClientRect();
-        const leftdif = bounding.left / canvas.width;
-        const topdif = bounding.top / canvas.height;
+        const x = (ev.clientX - bounding.left) / bounding.width;
+        const y = (ev.clientY - bounding.top) / bounding.height;
 
-        var mousepos = vec2(
-            (2 * ev.clientX) / canvas.width - 1 - leftdif,
-            (2 * (canvas.height - ev.clientY - 1)) / canvas.height - 1 + topdif,
-        );
+        var mousepos = vec2(2 * x - 1, 1 - 2 * y);
         add_point(positions, mousepos, point_size);
         render();
         console.log(mousepos);

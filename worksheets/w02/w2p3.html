@@ -1,12 +1,11 @@
-<!doctype html>
-<html>
+<!DOCTYPE html>
 
-<head>
-    <title>Worksheet 2 Part 3</title>
-    <script type="text/javascript" src="../shared/MV.js"></script>
-    <script type="text/javascript" src="w2p3.js"></script>
-
-    <script id="wgsl" type="x-shader">
+<html lang="en">
+<head><meta charset="utf-8"/>
+<title>Worksheet 2 Part 3</title>
+<script src="../shared/MV.js" type="text/javascript"></script>
+<script src="w2p3.js" type="text/javascript"></script>
+<script id="wgsl" type="x-shader">
         struct VSOut {
             @builtin(position) position: vec4f,
             @location(0) color: vec4f,
@@ -25,36 +24,26 @@
             return color;
         }
     </script>
-</head>
-
-<body>
-  <h1>Worksheet 2 Part 3</h1>
-  <canvas id="my-canvas" width="512" height="512">
+<meta content="width=device-width,initial-scale=1" name="viewport"/><link href="../shared/style.css" rel="stylesheet"/></head>
+<body><main class="worksheet"><header class="worksheet-header"><h1>Worksheet 2 Part 3</h1></header><div class="workspace"><div class="canvas-area"><canvas height="512" id="my-canvas" width="512">
     Please use a browser that supports HTML5 canvas.
-  </canvas>
-  <select id="colorMenu" size="8">
-    <option value="0" selected>Black</option>
-    <option value="1" selected>Red</option>
-    <option value="2" selected>Yellow</option>
-    <option value="3" selected>Green</option>
-    <option value="4" selected>Blue</option>
-    <option value="5" selected>Magenta</option>
-    <option value="6" selected>Cyan</option>
-    <option value="7">Cornflower</option>
-  </select><br>
-  <select id="clearMenu" size="1">
-    <option value="0" selected>Black</option>
-    <option value="1" selected>Red</option>
-    <option value="2" selected>Yellow</option>
-    <option value="3" selected>Green</option>
-    <option value="4" selected>Blue</option>
-    <option value="5" selected>Magenta</option>
-    <option value="6" selected>Cyan</option>
-    <option value="7">Cornflower</option>
-  </select>
-  <button id="clearButton">Clear</button>
-  <button id="pointModeButton">Point Mode</button>
-  <button id="triangleModeButton">Triangle Mode</button>
-</body>
-
+  </canvas></div><aside aria-label="Controls" class="controls"><div class="control-row"><select id="colorMenu" size="8">
+<option selected="" value="0">Black</option>
+<option selected="" value="1">Red</option>
+<option selected="" value="2">Yellow</option>
+<option selected="" value="3">Green</option>
+<option selected="" value="4">Blue</option>
+<option selected="" value="5">Magenta</option>
+<option selected="" value="6">Cyan</option>
+<option value="7">Cornflower</option>
+</select></div><div class="control-row"><select id="clearMenu" size="1">
+<option selected="" value="0">Black</option>
+<option selected="" value="1">Red</option>
+<option selected="" value="2">Yellow</option>
+<option selected="" value="3">Green</option>
+<option selected="" value="4">Blue</option>
+<option selected="" value="5">Magenta</option>
+<option selected="" value="6">Cyan</option>
+<option value="7">Cornflower</option>
+</select></div><div class="control-row button-row"><div class="button-group"><button id="clearButton">Clear</button><button id="pointModeButton">Point Mode</button><button id="triangleModeButton">Triangle Mode</button></div></div></aside></div></main></body>
 </html>

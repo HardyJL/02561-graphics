@@ -1,40 +1,18 @@
 <!DOCTYPE html>
+
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Week 5 - Part 3</title>
-
-
-  <script type="text/javascript" src="../shared/MV.js"></script>
-  <script type="text/javascript" src="../shared/OBJParser.js"></script>
-  <script type="text/javascript" src="w5p3.js"></script>
-  <script id="wgsl" type="x-shader" src="w5p3.wgsl"></script>
-
-</head>
-
-<body>
-  <h1>Week 5 - Part 3</h1>
-  <canvas id="my-canvas" width="512" height="512">
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Week 5 - Part 3</title>
+<script src="../shared/MV.js" type="text/javascript"></script>
+<script src="../shared/OBJParser.js" type="text/javascript"></script>
+<script src="w5p3.js" type="text/javascript"></script>
+<script id="wgsl" src="w5p3.wgsl" type="x-shader"></script>
+<link href="../shared/style.css" rel="stylesheet"/></head>
+<body><main class="worksheet"><header class="worksheet-header"><h1>Week 5 - Part 3</h1></header><div class="workspace"><div class="canvas-area"><canvas height="512" id="my-canvas" width="512">
     Please use a browser that supports HTML5 canvas.
-  </canvas>
-  <button id="toggle-animate">Animate</button>
-  <label for="emitted-radiance"><b>L</b><sub>e</sub></label>
-  <input type="range" id="emitted-radiance" min="0.0" max="2.0" value="1.0" step="0.01">
-  <span id="val-Le">1.00</span><br>
-  <label for="ambient-radiance"><b>L</b><sub>a</sub></label>
-  <input type="range" id="ambient-radiance" min="0.0" max="1.0" value="0.0" step="0.01">
-  <span id="val-La">0.00</span><br>
-  <label for="diffuse"><i>k</i><sub>d</sub></label>
-  <input type="range" id="diffuse" min="0.0" max="1.0" value="1.0" step="0.01">
-  <span id="val-kd">1.00</span><br>
-  <label for="specular"><i>k</i><sub>s</sub></label>
-  <input type="range" id="specular" min="0.0" max="1.0" value="1.0" step="0.01">
-  <span id="val-ks">1.00</span><br>
-  <label for="shininess"><i>s</i></label>
-  <input type="range" id="shininess" min="0.0" max="1000.0" value="120.0" step="1.0">
-  <span id="val-s">120</span><br>
-  <script>
+  </canvas></div><aside aria-label="Controls" class="controls"><div class="control-row button-row"><div class="button-group"><button id="toggle-animate">Animate</button></div></div><div class="control-row"><label for="emitted-radiance"><b>L</b><sub>e</sub></label><div class="range-line"><input id="emitted-radiance" max="2.0" min="0.0" step="0.01" type="range" value="1.0"/><span id="val-Le">1.00</span></div></div><div class="control-row"><label for="ambient-radiance"><b>L</b><sub>a</sub></label><div class="range-line"><input id="ambient-radiance" max="1.0" min="0.0" step="0.01" type="range" value="0.0"/><span id="val-La">0.00</span></div></div><div class="control-row"><label for="diffuse"><i>k</i><sub>d</sub></label><div class="range-line"><input id="diffuse" max="1.0" min="0.0" step="0.01" type="range" value="1.0"/><span id="val-kd">1.00</span></div></div><div class="control-row"><label for="specular"><i>k</i><sub>s</sub></label><div class="range-line"><input id="specular" max="1.0" min="0.0" step="0.01" type="range" value="1.0"/><span id="val-ks">1.00</span></div></div><div class="control-row"><label for="shininess"><i>s</i></label><div class="range-line"><input id="shininess" max="1000.0" min="0.0" step="1.0" type="range" value="120.0"/><span id="val-s">120</span></div></div></aside></div></main><script>
     (function () {
       const bind = (id, out, fmt = (v) => Number(v).toFixed(2)) => {
         const el = document.getElementById(id);
@@ -50,6 +28,5 @@
       bind("specular", "val-ks");
       bind("shininess", "val-s", (v) => String(Math.round(Number(v))));
     })();
-  </script>
-</body>
+  </script></body>
 </html>
