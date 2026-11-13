@@ -11,44 +11,44 @@ async function main() {
     const canvasFormat = navigator.gpu.getPreferredCanvasFormat();
 
     context.configure({
-        device: device,
+        device,
         format: canvasFormat,
     });
 
-    function add_point(array, point, size) {
+    function addPoint(array, point, size) {
         const offset = size / 2;
-        var point_coords = [
+        const pointCoords = [
             vec2(point[0] - offset, point[1] - offset),
             vec2(point[0] + offset, point[1] - offset),
             vec2(point[0] - offset, point[1] + offset),
         ];
-        array.push.apply(array, point_coords);
+        array.push.apply(array, pointCoords);
     }
 
-    const point_size = 20 * (2 / canvas.height);
+    const pointSize = 20 * (2 / canvas.height);
 
-    let bytelength = 5 * sizeof["vec4"];
-    let uniforms = new ArrayBuffer(bytelength);
+    const byteLength = 5 * sizeof["vec4"];
+    const uniforms = new ArrayBuffer(byteLength);
     const uniformBuffer = device.createBuffer({
         size: uniforms.byteLength,
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
 
-    var radius = 0.5;
-    var points = 200;
+    const radius = 0.5;
+    const points = 200;
 
     const center = vec2(0.0, 0.0);
     const white = vec3(1.0, 1.0, 1.0);
 
-    var positions = [center];
-    var colors = [white];
+    const positions = [center];
+    const colors = [white];
 
     for (let i = 0; i <= points; i++) {
-        var angle = (2 * Math.PI * i) / points;
-        var x = radius * Math.cos(angle);
-        var y = radius * Math.sin(angle);
-        var circle_pos = vec2(x, y);
-        positions.push(circle_pos, center, circle_pos);
+        const angle = (2 * Math.PI * i) / points;
+        const x = radius * Math.cos(angle);
+        const y = radius * Math.sin(angle);
+        const circlePos = vec2(x, y);
+        positions.push(circlePos, center, circlePos);
         colors.push(white, white, white);
     }
     positions.pop();
@@ -57,11 +57,7 @@ async function main() {
         size: flatten(positions).byteLength,
         usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
     });
-    device.queue.writeBuffer(
-        positionBuffer,
-        0,
-        flatten(positions),
-    );
+    device.queue.writeBuffer(positionBuffer, 0, flatten(positions));
 
     const positionBufferLayout = {
         arrayStride: sizeof["vec2"],
@@ -78,7 +74,7 @@ async function main() {
         size: flatten(colors).byteLength,
         usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
     });
-    device.queue.writeBuffer(colorBuffer,  0, flatten(colors));
+    device.queue.writeBuffer(colorBuffer, 0, flatten(colors));
     const colorBufferLayout = {
         arrayStride: sizeof["vec3"],
         attributes: [
@@ -90,12 +86,12 @@ async function main() {
         ],
     };
 
-    const wgslfile = document.getElementById("wgsl").src;
-    const wgslcode = await fetch(wgslfile, { cache: "reload" }).then((r) =>
+    const wgslFile = document.getElementById("wgsl").src;
+    const wgslCode = await fetch(wgslFile, { cache: "reload" }).then((r) =>
         r.text(),
     );
     const wgsl = device.createShaderModule({
-        code: wgslcode,
+        code: wgslCode,
     });
     const pipeline = device.createRenderPipeline({
         layout: "auto",
@@ -123,7 +119,7 @@ async function main() {
     });
 
     let offset = 0.0;
-    var speed = 0.005;
+    let speed = 0.005;
     function animate() {
         render();
         requestAnimationFrame(animate);

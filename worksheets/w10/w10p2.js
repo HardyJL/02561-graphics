@@ -2,20 +2,20 @@
 
 // Wire UI sliders to re-render
 function setupInputListeners(onchange) {
-    document.getElementById('emitted-radiance').oninput = onchange;
-    document.getElementById('ambient-radiance').oninput = onchange;
-    document.getElementById('diffuse').oninput = onchange;
-    document.getElementById('specular').oninput = onchange;
-    document.getElementById('shininess').oninput = onchange;
+    document.getElementById("emitted-radiance").oninput = onchange;
+    document.getElementById("ambient-radiance").oninput = onchange;
+    document.getElementById("diffuse").oninput = onchange;
+    document.getElementById("specular").oninput = onchange;
+    document.getElementById("shininess").oninput = onchange;
 }
 
 // Read current UI values
 function getOptions() {
-    const emittedRadianceSlider = document.getElementById('emitted-radiance');
-    const ambientRadianceSlider = document.getElementById('ambient-radiance');
-    const diffuseSlider = document.getElementById('diffuse');
-    const specularSlider = document.getElementById('specular');
-    const shininessSlider = document.getElementById('shininess');
+    const emittedRadianceSlider = document.getElementById("emitted-radiance");
+    const ambientRadianceSlider = document.getElementById("ambient-radiance");
+    const diffuseSlider = document.getElementById("diffuse");
+    const specularSlider = document.getElementById("specular");
+    const shininessSlider = document.getElementById("shininess");
 
     return {
         emittedRadiance: parseFloat(emittedRadianceSlider.value),
@@ -31,8 +31,8 @@ async function main() {
     const gpu = navigator.gpu;
     const adapter = await gpu.requestAdapter();
     const device = await adapter.requestDevice();
-    const canvas = document.getElementById('my-canvas');
-    const context = canvas.getContext('webgpu');
+    const canvas = document.getElementById("my-canvas");
+    const context = canvas.getContext("webgpu");
     const canvasFormat = navigator.gpu.getPreferredCanvasFormat();
     context.configure({
         device: device,
@@ -46,62 +46,68 @@ async function main() {
     // Position buffer
     const positions = obj.vertices;
     const positionBuffer = device.createBuffer({
-        size: sizeof['vec4'] * positions.length,
+        size: sizeof["vec4"] * positions.length,
         usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
     });
     const positionBufferLayout = {
-        arrayStride: sizeof['vec4'],
-        attributes: [{
-            format: 'float32x4',
-            offset: 0,
-            shaderLocation: 0,
-        }],
+        arrayStride: sizeof["vec4"],
+        attributes: [
+            {
+                format: "float32x4",
+                offset: 0,
+                shaderLocation: 0,
+            },
+        ],
     };
     device.queue.writeBuffer(positionBuffer, 0, flatten(positions));
 
     // Color buffer
     const colors = obj.colors;
     const colorBuffer = device.createBuffer({
-        size: sizeof['vec4'] * colors.length,
+        size: sizeof["vec4"] * colors.length,
         usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
     });
     const colorBufferLayout = {
-        arrayStride: sizeof['vec4'],
-        attributes: [{
-            format: 'float32x4',
-            offset: 0,
-            shaderLocation: 1,
-        }],
+        arrayStride: sizeof["vec4"],
+        attributes: [
+            {
+                format: "float32x4",
+                offset: 0,
+                shaderLocation: 1,
+            },
+        ],
     };
     device.queue.writeBuffer(colorBuffer, 0, flatten(colors));
 
     // Normal buffer
     const normals = obj.normals;
     const normalBuffer = device.createBuffer({
-        size: sizeof['vec4'] * normals.length,
+        size: sizeof["vec4"] * normals.length,
         usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
     });
     const normalBufferLayout = {
-        arrayStride: sizeof['vec4'],
-        attributes: [{
-            format: 'float32x4',
-            offset: 0,
-            shaderLocation: 2,
-        }],
+        arrayStride: sizeof["vec4"],
+        attributes: [
+            {
+                format: "float32x4",
+                offset: 0,
+                shaderLocation: 2,
+            },
+        ],
     };
     device.queue.writeBuffer(normalBuffer, 0, flatten(normals));
 
     // Index buffer
     const indices = obj.indices;
     const indicesBuffer = device.createBuffer({
-        size: sizeof['vec4'] * indices.length,
+        size: sizeof["vec4"] * indices.length,
         usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST,
     });
     device.queue.writeBuffer(indicesBuffer, 0, indices);
 
     // Uniform buffer (params + MVP)
     const uniformBuffer = device.createBuffer({
-        size: 4 * 8 + sizeof['mat4'],
+        size: 4 * 8 + sizeof["mat4"],
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
 
@@ -110,10 +116,22 @@ async function main() {
 
     // Depth fix matrix (WebGPU clip space)
     const Mst = mat4(
-        1.0, 0.0, 0.0, 0.0,
-        0.0, 1.0, 0.0, 0.0,
-        0.0, 0.0, 0.5, 0.5,
-        0.0, 0.0, 0.0, 1.0
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.5,
+        0.5,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
     );
 
     // Model transform
@@ -124,35 +142,41 @@ async function main() {
     projection = mult(Mst, projection);
 
     // Load WGSL
-    const wgslfile = document.getElementById('wgsl').src;
-    const wgslcode = await fetch(wgslfile, { cache: "reload" }).then(r => r.text());
+    const wgslfile = document.getElementById("wgsl").src;
+    const wgslcode = await fetch(wgslfile, { cache: "reload" }).then((r) =>
+        r.text(),
+    );
     const wgsl = device.createShaderModule({ code: wgslcode });
 
     const msaaCount = 4;
 
     // Render pipeline
     const pipeline = device.createRenderPipeline({
-        layout: 'auto',
+        layout: "auto",
         vertex: {
             module: wgsl,
-            entryPoint: 'main_vs',
-            buffers: [positionBufferLayout, colorBufferLayout, normalBufferLayout],
+            entryPoint: "main_vs",
+            buffers: [
+                positionBufferLayout,
+                colorBufferLayout,
+                normalBufferLayout,
+            ],
         },
         fragment: {
             module: wgsl,
-            entryPoint: 'main_fs',
+            entryPoint: "main_fs",
             targets: [{ format: canvasFormat }],
         },
         primitive: {
-            topology: 'triangle-list',
-            frontFace: 'ccw',
-            cullMode: 'back'
+            topology: "triangle-list",
+            frontFace: "ccw",
+            cullMode: "back",
         },
         multisample: { count: msaaCount },
         depthStencil: {
             depthWriteEnabled: true,
-            depthCompare: 'less',
-            format: 'depth24plus',
+            depthCompare: "less",
+            format: "depth24plus",
         },
     });
 
@@ -166,7 +190,7 @@ async function main() {
 
     const depthTexture = device.createTexture({
         size: { width: canvas.width, height: canvas.height },
-        format: 'depth24plus',
+        format: "depth24plus",
         sampleCount: msaaCount,
         usage: GPUTextureUsage.RENDER_ATTACHMENT,
     });
@@ -174,10 +198,12 @@ async function main() {
     // Bind group (uniforms)
     const bindGroup = device.createBindGroup({
         layout: pipeline.getBindGroupLayout(0),
-        entries: [{
-            binding: 0,
-            resource: { buffer: uniformBuffer }
-        }],
+        entries: [
+            {
+                binding: 0,
+                resource: { buffer: uniformBuffer },
+            },
+        ],
     });
 
     // Trackball setup
@@ -198,21 +224,37 @@ async function main() {
         event.preventDefault();
         if (event.targetTouches.length === 1) {
             var touch = event.targetTouches[0];
-            canvas.dispatchEvent(new MouseEvent("mousedown",
-                {
-                    button: 0, bubbles: true, cancelable: true,
-                    clientX: touch.clientX, clientY: touch.clientY
-                }));
+            canvas.dispatchEvent(
+                new MouseEvent("mousedown", {
+                    button: 0,
+                    bubbles: true,
+                    cancelable: true,
+                    clientX: touch.clientX,
+                    clientY: touch.clientY,
+                }),
+            );
             this.addEventListener("touchmove", roll, false);
             this.addEventListener("touchend", release, false);
             function roll(e) {
                 touch = e.targetTouches[0];
-                canvas.dispatchEvent(new MouseEvent("mousemove",
-                    { bubbles: true, cancelable: true, clientX: touch.clientX, clientY: touch.clientY }));
+                canvas.dispatchEvent(
+                    new MouseEvent("mousemove", {
+                        bubbles: true,
+                        cancelable: true,
+                        clientX: touch.clientX,
+                        clientY: touch.clientY,
+                    }),
+                );
             }
             function release() {
-                canvas.dispatchEvent(new MouseEvent("mouseup",
-                    { bubbles: true, cancelable: true, clientX: touch.clientX, clientY: touch.clientY }));
+                canvas.dispatchEvent(
+                    new MouseEvent("mouseup", {
+                        bubbles: true,
+                        cancelable: true,
+                        clientX: touch.clientX,
+                        clientY: touch.clientY,
+                    }),
+                );
                 this.removeEventListener("touchmove", roll);
                 this.removeEventListener("touchend", release);
             }
@@ -275,7 +317,7 @@ async function main() {
             ambientRadiance,
             diffuse,
             specular,
-            shininess
+            shininess,
         } = getOptions();
 
         // Camera from quaternion rotation
@@ -300,23 +342,30 @@ async function main() {
         // Render pass
         const encoder = device.createCommandEncoder();
         const pass = encoder.beginRenderPass({
-            colorAttachments: [{
-                view: msaaTexture.createView(),
-                resolveTarget: context.getCurrentTexture().createView(),
-                loadOp: 'clear',
-                storeOp: 'store',
-                clearValue: { r: bgcolor[0], g: bgcolor[1], b: bgcolor[2], a: bgcolor[3] },
-            }],
+            colorAttachments: [
+                {
+                    view: msaaTexture.createView(),
+                    resolveTarget: context.getCurrentTexture().createView(),
+                    loadOp: "clear",
+                    storeOp: "store",
+                    clearValue: {
+                        r: bgcolor[0],
+                        g: bgcolor[1],
+                        b: bgcolor[2],
+                        a: bgcolor[3],
+                    },
+                },
+            ],
             depthStencilAttachment: {
                 view: depthTexture.createView(),
                 depthLoadOp: "clear",
                 depthClearValue: 1.0,
                 depthStoreOp: "store",
-            }
+            },
         });
 
         pass.setPipeline(pipeline);
-        pass.setIndexBuffer(indicesBuffer, 'uint32');
+        pass.setIndexBuffer(indicesBuffer, "uint32");
         pass.setVertexBuffer(0, positionBuffer);
         pass.setVertexBuffer(1, colorBuffer);
         pass.setVertexBuffer(2, normalBuffer);
@@ -328,8 +377,12 @@ async function main() {
     }
 
     // Initial render + re-render on UI change
-    setupInputListeners(() => { requestAnimationFrame(render); });
+    setupInputListeners(() => {
+        requestAnimationFrame(render);
+    });
     render();
 }
 
-window.onload = function () { main(); };
+window.onload = function () {
+    main();
+};

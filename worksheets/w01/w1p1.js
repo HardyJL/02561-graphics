@@ -11,7 +11,7 @@ async function main() {
     const canvasFormat = navigator.gpu.getPreferredCanvasFormat();
 
     context.configure({
-        device: device,
+        device,
         format: canvasFormat,
     });
 

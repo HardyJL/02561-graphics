@@ -11,13 +11,13 @@ async function main() {
     const canvasFormat = navigator.gpu.getPreferredCanvasFormat();
 
     context.configure({
-        device: device,
+        device,
         format: canvasFormat,
     });
 
-    function add_point(array, point, size) {
+    function addPoint(array, point, size) {
         const offset = size / 2;
-        var point_coords = [
+        const pointCoords = [
             vec2(point[0] - offset, point[1] - offset),
             vec2(point[0] + offset, point[1] - offset),
             vec2(point[0] - offset, point[1] + offset),
@@ -25,23 +25,19 @@ async function main() {
             vec2(point[0] + offset, point[1] - offset),
             vec2(point[0] + offset, point[1] + offset),
         ];
-        array.push.apply(array, point_coords);
+        array.push.apply(array, pointCoords);
     }
 
-    const point_size = 20 * (2 / canvas.height);
-    var positions = [];
-    add_point(positions, vec2(0.0, 0.0), point_size);
-    add_point(positions, vec2(1.0, 0.0), point_size);
-    add_point(positions, vec2(1.0, 1.0), point_size);
+    const pointSize = 20 * (2 / canvas.height);
+    const positions = [];
+    addPoint(positions, vec2(0.0, 0.0), pointSize);
+    addPoint(positions, vec2(1.0, 0.0), pointSize);
+    addPoint(positions, vec2(1.0, 1.0), pointSize);
     const positionBuffer = device.createBuffer({
         size: flatten(positions).byteLength,
         usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
     });
-    device.queue.writeBuffer(
-        positionBuffer,
-        0,
-        flatten(positions),
-    );
+    device.queue.writeBuffer(positionBuffer, 0, flatten(positions));
     const positionBufferLayout = {
         arrayStride: sizeof["vec2"],
         attributes: [

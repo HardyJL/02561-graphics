@@ -11,13 +11,13 @@ async function main() {
     const canvasFormat = navigator.gpu.getPreferredCanvasFormat();
 
     context.configure({
-        device: device,
+        device,
         format: canvasFormat,
     });
 
-    function add_point(array, point, size) {
+    function addPoint(array, point, size) {
         const offset = size / 2;
-        var point_coords = [
+        const pointCoords = [
             vec2(point[0] - offset, point[1] - offset),
             vec2(point[0] + offset, point[1] - offset),
             vec2(point[0] - offset, point[1] + offset),
@@ -25,19 +25,19 @@ async function main() {
             vec2(point[0] + offset, point[1] - offset),
             vec2(point[0] + offset, point[1] + offset),
         ];
-        array.push.apply(array, point_coords);
+        array.push.apply(array, pointCoords);
     }
 
-    const point_size = 20 * (2 / canvas.height);
+    const pointSize = 20 * (2 / canvas.height);
 
-    let bytelength = 5 * sizeof["vec4"];
-    let uniforms = new ArrayBuffer(bytelength);
+    const byteLength = 5 * sizeof["vec4"];
+    const uniforms = new ArrayBuffer(byteLength);
     const uniformBuffer = device.createBuffer({
         size: uniforms.byteLength,
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
 
-    var positions = [
+    const positions = [
         vec2(0.5, 0.0),
         vec2(-0.5, 0.0),
         vec2(0.0, 0.5),
@@ -50,11 +50,7 @@ async function main() {
         size: flatten(positions).byteLength,
         usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
     });
-    device.queue.writeBuffer(
-        positionBuffer,
-        0,
-        flatten(positions),
-    );
+    device.queue.writeBuffer(positionBuffer, 0, flatten(positions));
 
     const positionBufferLayout = {
         arrayStride: sizeof["vec2"],
@@ -67,7 +63,7 @@ async function main() {
         ],
     };
 
-    var colors = [
+    const colors = [
         vec3(1.0, 1.0, 1.0),
         vec3(1.0, 1.0, 1.0),
         vec3(1.0, 1.0, 1.0),
@@ -81,7 +77,7 @@ async function main() {
         size: flatten(colors).byteLength,
         usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
     });
-    device.queue.writeBuffer(colorBuffer,  0, flatten(colors));
+    device.queue.writeBuffer(colorBuffer, 0, flatten(colors));
     const colorBufferLayout = {
         arrayStride: sizeof["vec3"],
         attributes: [
@@ -93,12 +89,12 @@ async function main() {
         ],
     };
 
-    const wgslfile = document.getElementById("wgsl").src;
-    const wgslcode = await fetch(wgslfile, { cache: "reload" }).then((r) =>
+    const wgslFile = document.getElementById("wgsl").src;
+    const wgslCode = await fetch(wgslFile, { cache: "reload" }).then((r) =>
         r.text(),
     );
     const wgsl = device.createShaderModule({
-        code: wgslcode,
+        code: wgslCode,
     });
     const pipeline = device.createRenderPipeline({
         layout: "auto",

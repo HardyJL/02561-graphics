@@ -7,18 +7,18 @@ async function main() {
     const adapter = await gpu.requestAdapter();
     const device = await adapter.requestDevice();
     const canvas = document.getElementById("my-canvas");
-    canvas.addEventListener("click", click_handler);
+    canvas.addEventListener("click", clickHandler);
     const context = canvas.getContext("webgpu");
     const canvasFormat = navigator.gpu.getPreferredCanvasFormat();
 
     context.configure({
-        device: device,
+        device,
         format: canvasFormat,
     });
 
-    function add_point(array, point, size) {
+    function addPoint(array, point, size) {
         const offset = size / 2;
-        var point_coords = [
+        const pointCoords = [
             vec2(point[0] - offset, point[1] - offset),
             vec2(point[0] + offset, point[1] - offset),
             vec2(point[0] - offset, point[1] + offset),
@@ -26,31 +26,26 @@ async function main() {
             vec2(point[0] + offset, point[1] - offset),
             vec2(point[0] + offset, point[1] + offset),
         ];
-        array.push.apply(array, point_coords);
+        array.push.apply(array, pointCoords);
     }
 
-    const point_size = 20 * (2 / canvas.height);
-    var positions = [];
+    const pointSize = 20 * (2 / canvas.height);
+    const positions = [];
 
-    function click_handler(ev) {
+    function clickHandler(ev) {
         const bounding = ev.target.getBoundingClientRect();
         const x = (ev.clientX - bounding.left) / bounding.width;
         const y = (ev.clientY - bounding.top) / bounding.height;
 
-        var mousepos = vec2(2 * x - 1, 1 - 2 * y);
-        add_point(positions, mousepos, point_size);
+        const mousepos = vec2(2 * x - 1, 1 - 2 * y);
+        addPoint(positions, mousepos, pointSize);
         render();
-        console.log(mousepos);
     }
-    var positionBuffer = device.createBuffer({
+    let positionBuffer = device.createBuffer({
         size: flatten(positions).byteLength,
         usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
     });
-    device.queue.writeBuffer(
-        positionBuffer,
-        0,
-        flatten(positions),
-    );
+    device.queue.writeBuffer(positionBuffer, 0, flatten(positions));
     const positionBufferLayout = {
         arrayStride: sizeof["vec2"],
         attributes: [
@@ -85,11 +80,7 @@ async function main() {
             size: flatten(positions).byteLength,
             usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
         });
-        device.queue.writeBuffer(
-            positionBuffer,
-             0,
-            flatten(positions),
-        );
+        device.queue.writeBuffer(positionBuffer, 0, flatten(positions));
 
         const encoder = device.createCommandEncoder();
         const pass = encoder.beginRenderPass({
