@@ -180,7 +180,6 @@ async function main() {
 
     const bgColor = vec4(0.3921, 0.5843, 0.9294, 1.0);
 
-    // MV.js projections assume clip z in [-1, 1]; WebGPU expects [0, 1].
     const Mst = mat4(
         1.0,
         0.0,

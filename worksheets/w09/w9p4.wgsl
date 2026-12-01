@@ -21,14 +21,9 @@ var ourSampler: sampler;
 @group(0) @binding(2)
 var ourTexture: texture_2d<f32>;
 
-// The shadow map is sampled directly with textureLoad so the shader does not
-// depend on float32 texture filtering.
 @group(0) @binding(3)
 var shadowMap: texture_2d<f32>;
 
-// Returns 1 for fully lit fragments and 0 for fully shadowed fragments.
-// Percentage-closer filtering averages several nearby shadow-map lookups so
-// shadow edges are smoother instead of a hard, aliased boundary.
 fn shadowVisibility(worldPos: vec4f) -> f32 {
 
     let lightClip = uniforms.light_mvp * worldPos;
@@ -52,7 +47,6 @@ fn shadowVisibility(worldPos: vec4f) -> f32 {
     let coord = clamp(vec2i(uv * vec2f(dims)), vec2i(0), dims - vec2i(1));
     let maxCoord = dims - vec2i(1);
 
-    // A small bias avoids self-shadowing artifacts on lit surfaces.
     let bias = 0.001;
 
     let radius: i32 = 1;
@@ -105,7 +99,6 @@ fn main_fs_ground(
     let texColor = textureSample(ourTexture, ourSampler, texCoords);
     let lit = shadowVisibility(worldPos);
 
-    // Ambient light is added whether or not the fragment is in shadow.
     let shade = uniforms.L_a + (1.0 - uniforms.L_a) * lit;
 
     return texColor * vec4f(vec3f(uniforms.visibility * shade), 1.0);
@@ -151,7 +144,6 @@ fn main_fs_teapot(
     @location(3) worldPos: vec4f
 ) -> @location(0) vec4f {
 
-    // Interpolation breaks unit length, so renormalize.
     let n = normalize(normal.xyz);
 
     let k_d = vec3f(1) * uniforms.k_d;
@@ -175,10 +167,8 @@ fn main_fs_teapot(
 
     let L_rd = k_d * L_e * max(dot(n, omega_i), 0.0) * lit;
 
-    // Ambient light is added whether or not the fragment is in shadow.
     let L_ra = k_a * L_a;
 
-    // Hide specular highlights on back-facing fragments.
     let L_P_rs_select = select(vec3f(0, 0, 0), L_P_rs, dot(n, omega_i) > 0.0);
 
     let L_o = L_rd + L_ra + L_P_rs_select;
@@ -203,6 +193,5 @@ fn main_vs_shadow(@location(0)inPos: vec4f) -> VSOutShadow {
 @fragment
 fn main_fs_shadow(@builtin(position)position: vec4f) -> @location(0) vec4f {
 
-    // Store the fragment depth directly in the red channel.
     return vec4f(position.z, 0.0, 0.0, 1.0);
 }

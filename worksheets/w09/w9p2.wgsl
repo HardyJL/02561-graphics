@@ -15,8 +15,6 @@ struct Uniforms {
 @group(0) @binding(0)
 var<uniform> uniforms: Uniforms;
 
-// The shadow map is sampled directly with textureLoad so the shader does not
-// depend on float32 texture filtering.
 @group(0) @binding(1)
 var shadowMap: texture_2d<f32>;
 
@@ -45,9 +43,6 @@ fn main_vs_ground(
 @fragment
 fn main_fs_ground(@location(0)texCoords: vec2f) -> @location(0) vec4f {
 
-    // For inspection, show the depth rendered from the light's point of view.
-    // The power increases the contrast because all visible depths are close
-    // to the far plane.
     let dims = vec2i(textureDimensions(shadowMap));
     let coord = clamp(vec2i(texCoords * vec2f(dims)), vec2i(0), dims - vec2i(1));
     let depth = textureLoad(shadowMap, coord, 0).r;
@@ -91,7 +86,6 @@ fn main_fs_teapot(
     @location(2) normal: vec4f
 ) -> @location(0) vec4f {
 
-    // Interpolation breaks unit length, so renormalize.
     let n = normalize(normal.xyz);
 
     let k_d = vec3f(1) * uniforms.k_d;
@@ -115,7 +109,6 @@ fn main_fs_teapot(
 
     let L_ra = k_a * L_a;
 
-    // Hide specular highlights on back-facing fragments.
     let L_P_rs_select = select(vec3f(0, 0, 0), L_P_rs, dot(n, omega_i) > 0.0);
 
     let L_o = L_rd + L_ra + L_P_rs_select;
@@ -140,6 +133,5 @@ fn main_vs_shadow(@location(0)inPos: vec4f) -> VSOutShadow {
 @fragment
 fn main_fs_shadow(@builtin(position)position: vec4f) -> @location(0) vec4f {
 
-    // Store the fragment depth directly in the red channel.
     return vec4f(position.z, 0.0, 0.0, 1.0);
 }

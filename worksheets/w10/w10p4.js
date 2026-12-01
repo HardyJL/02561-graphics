@@ -1,6 +1,5 @@
 "use strict";
 
-// Hook UI inputs
 function setupInputListeners(onchange) {
     document.getElementById("emitted-radiance").oninput = onchange;
     document.getElementById("ambient-radiance").oninput = onchange;
@@ -9,7 +8,6 @@ function setupInputListeners(onchange) {
     document.getElementById("shininess").oninput = onchange;
 }
 
-// Read lighting options
 function getOptions() {
     const emittedRadianceSlider = document.getElementById("emitted-radiance");
     const ambientRadianceSlider = document.getElementById("ambient-radiance");
@@ -26,14 +24,12 @@ function getOptions() {
     };
 }
 
-// Read camera mode select
 function getCameraMode() {
     const cameraModeSelect = document.getElementById("camera-mode");
     return cameraModeSelect.value ?? "orbit";
 }
 
 async function main() {
-    // WebGPU init
     const gpu = navigator.gpu;
     const adapter = await gpu.requestAdapter();
     const device = await adapter.requestDevice();
@@ -45,11 +41,9 @@ async function main() {
         format: canvasFormat,
     });
 
-    // Load OBJ
     const obj_filename = "../assets/suzanne.obj";
     const obj = await readOBJFile(obj_filename, 1.0, true);
 
-    // Position buffer
     const positions = obj.vertices;
     const positionBuffer = device.createBuffer({
         size: sizeof["vec4"] * positions.length,
@@ -67,7 +61,6 @@ async function main() {
     };
     device.queue.writeBuffer(positionBuffer, 0, flatten(positions));
 
-    // Color buffer
     const colors = obj.colors;
     const colorBuffer = device.createBuffer({
         size: sizeof["vec4"] * colors.length,
@@ -85,7 +78,6 @@ async function main() {
     };
     device.queue.writeBuffer(colorBuffer, 0, flatten(colors));
 
-    // Normal buffer
     const normals = obj.normals;
     const normalBuffer = device.createBuffer({
         size: sizeof["vec4"] * normals.length,
@@ -103,7 +95,6 @@ async function main() {
     };
     device.queue.writeBuffer(normalBuffer, 0, flatten(normals));
 
-    // Index buffer
     const indices = obj.indices;
     const indicesBuffer = device.createBuffer({
         size: sizeof["vec4"] * indices.length,
@@ -111,16 +102,13 @@ async function main() {
     });
     device.queue.writeBuffer(indicesBuffer, 0, indices);
 
-    // Uniform buffer (eye + params + MVP)
     const uniformBuffer = device.createBuffer({
         size: 4 * 8 + sizeof["mat4"],
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
 
-    // Clear color
     const bgcolor = vec4(0.3921, 0.5843, 0.9294, 1.0);
 
-    // Depth fix matrix
     const Mst = mat4(
         1.0,
         0.0,
@@ -140,14 +128,11 @@ async function main() {
         1.0,
     );
 
-    // Model transform
     const M = mult(translate(0, -0.5, 0), scalem(0.8, 0.8, 0.8));
 
-    // Projection
     let projection = perspective(45, canvas.width / canvas.height, 0.1, 100);
     projection = mult(Mst, projection);
 
-    // Load WGSL
     const wgslfile = document.getElementById("wgsl").src;
     const wgslcode = await fetch(wgslfile, { cache: "reload" }).then((r) =>
         r.text(),
@@ -156,7 +141,6 @@ async function main() {
 
     const msaaCount = 4;
 
-    // Pipeline
     const pipeline = device.createRenderPipeline({
         layout: "auto",
         vertex: {
@@ -186,7 +170,6 @@ async function main() {
         },
     });
 
-    // MSAA + depth textures
     const msaaTexture = device.createTexture({
         size: { width: canvas.width, height: canvas.height },
         format: canvasFormat,
@@ -201,7 +184,6 @@ async function main() {
         usage: GPUTextureUsage.RENDER_ATTACHMENT,
     });
 
-    // Bind group
     const bindGroup = device.createBindGroup({
         layout: pipeline.getBindGroupLayout(0),
         entries: [
@@ -212,7 +194,6 @@ async function main() {
         ],
     });
 
-    // Camera state
     let zEye = 4;
     let xpan = 0;
     let ypan = 0;
@@ -234,7 +215,6 @@ async function main() {
     let spin = false;
     let lastMoveTime = 0;
 
-    // Touch -> mouse events
     canvas.addEventListener("touchstart", function (event) {
         event.preventDefault();
         if (event.targetTouches.length === 1) {
@@ -276,7 +256,6 @@ async function main() {
         }
     });
 
-    // Map screen coords to trackball
     function mapEventCoordsToSphere(event) {
         const rect = event.target.getBoundingClientRect();
         const px = (2 * (event.clientX - rect.left)) / canvas.width - 1;
@@ -286,7 +265,6 @@ async function main() {
         return normalize(orthographicHyperbolicMapping(px, py));
     }
 
-    // Holroyd mapping
     function orthographicHyperbolicMapping(px, py) {
         const d = Math.sqrt(px * px + py * py);
         return vec3(
@@ -296,9 +274,7 @@ async function main() {
         );
     }
 
-    // Mouse down: start interaction
     canvas.addEventListener("mousedown", function (event) {
-        // Stop spinning on new drag
         spin = false;
         q_inc = new Quaternion();
 
@@ -324,7 +300,6 @@ async function main() {
         isDragging = true;
     });
 
-    // Mouse move: update orbit/dolly/pan
     canvas.addEventListener("mousemove", function (event) {
         if (!isDragging) return;
         event.preventDefault();
@@ -354,7 +329,6 @@ async function main() {
         }
     });
 
-    // Mouse up: enable momentum spin if released quickly
     canvas.addEventListener("mouseup", function (event) {
         isDragging = false;
         const currentTime = Date.now();
@@ -371,10 +345,8 @@ async function main() {
     });
 
     function render() {
-        // Animation loop (needed for spin)
         requestAnimationFrame(render);
 
-        // Read UI values
         const {
             emittedRadiance,
             ambientRadiance,
@@ -383,12 +355,10 @@ async function main() {
             shininess,
         } = getOptions();
 
-        // Apply momentum rotation
         if (spin) {
             q_rot = q_rot.multiply(q_inc);
         }
 
-        // Build camera with pan + orbit + dolly
         const panX = scale(xpan, q_rot.apply(vec3(1, 0, 0)));
         const panY = scale(ypan, q_rot.apply(vec3(0, 1, 0)));
         const center = add(at, add(panX, panY));
@@ -399,7 +369,6 @@ async function main() {
         const V = lookAt(eye, center, upRotated);
         const mvp = mult(projection, mult(V, M));
 
-        // Upload uniforms
         const uniformFloats = new Float32Array([
             ...flatten(eye),
             emittedRadiance,
@@ -411,7 +380,6 @@ async function main() {
         device.queue.writeBuffer(uniformBuffer, 0, uniformFloats);
         device.queue.writeBuffer(uniformBuffer, 4 * 8, flatten(mvp));
 
-        // Render pass
         const encoder = device.createCommandEncoder();
         const pass = encoder.beginRenderPass({
             colorAttachments: [
@@ -448,11 +416,8 @@ async function main() {
         device.queue.submit([encoder.finish()]);
     }
 
-    // Start render loop + wire UI
     render();
-    setupInputListeners(() => {
-        /* handled in loop */
-    });
+    setupInputListeners(() => {});
 }
 
 window.onload = function () {

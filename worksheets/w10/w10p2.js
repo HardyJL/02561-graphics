@@ -1,6 +1,5 @@
 "use strict";
 
-// Wire UI sliders to re-render
 function setupInputListeners(onchange) {
     document.getElementById("emitted-radiance").oninput = onchange;
     document.getElementById("ambient-radiance").oninput = onchange;
@@ -9,7 +8,6 @@ function setupInputListeners(onchange) {
     document.getElementById("shininess").oninput = onchange;
 }
 
-// Read current UI values
 function getOptions() {
     const emittedRadianceSlider = document.getElementById("emitted-radiance");
     const ambientRadianceSlider = document.getElementById("ambient-radiance");
@@ -27,7 +25,6 @@ function getOptions() {
 }
 
 async function main() {
-    // WebGPU init
     const gpu = navigator.gpu;
     const adapter = await gpu.requestAdapter();
     const device = await adapter.requestDevice();
@@ -39,11 +36,9 @@ async function main() {
         format: canvasFormat,
     });
 
-    // Load OBJ
     const obj_filename = "../assets/suzanne.obj";
     const obj = await readOBJFile(obj_filename, 1.0, true);
 
-    // Position buffer
     const positions = obj.vertices;
     const positionBuffer = device.createBuffer({
         size: sizeof["vec4"] * positions.length,
@@ -61,7 +56,6 @@ async function main() {
     };
     device.queue.writeBuffer(positionBuffer, 0, flatten(positions));
 
-    // Color buffer
     const colors = obj.colors;
     const colorBuffer = device.createBuffer({
         size: sizeof["vec4"] * colors.length,
@@ -79,7 +73,6 @@ async function main() {
     };
     device.queue.writeBuffer(colorBuffer, 0, flatten(colors));
 
-    // Normal buffer
     const normals = obj.normals;
     const normalBuffer = device.createBuffer({
         size: sizeof["vec4"] * normals.length,
@@ -97,7 +90,6 @@ async function main() {
     };
     device.queue.writeBuffer(normalBuffer, 0, flatten(normals));
 
-    // Index buffer
     const indices = obj.indices;
     const indicesBuffer = device.createBuffer({
         size: sizeof["vec4"] * indices.length,
@@ -105,16 +97,13 @@ async function main() {
     });
     device.queue.writeBuffer(indicesBuffer, 0, indices);
 
-    // Uniform buffer (params + MVP)
     const uniformBuffer = device.createBuffer({
         size: 4 * 8 + sizeof["mat4"],
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
 
-    // Clear color
     const bgcolor = vec4(0.3921, 0.5843, 0.9294, 1.0);
 
-    // Depth fix matrix (WebGPU clip space)
     const Mst = mat4(
         1.0,
         0.0,
@@ -134,14 +123,11 @@ async function main() {
         1.0,
     );
 
-    // Model transform
     const M = mult(translate(0, -0.5, 0), scalem(0.8, 0.8, 0.8));
 
-    // Projection (with depth fix)
     let projection = perspective(45, canvas.width / canvas.height, 0.1, 100);
     projection = mult(Mst, projection);
 
-    // Load WGSL
     const wgslfile = document.getElementById("wgsl").src;
     const wgslcode = await fetch(wgslfile, { cache: "reload" }).then((r) =>
         r.text(),
@@ -150,7 +136,6 @@ async function main() {
 
     const msaaCount = 4;
 
-    // Render pipeline
     const pipeline = device.createRenderPipeline({
         layout: "auto",
         vertex: {
@@ -180,7 +165,6 @@ async function main() {
         },
     });
 
-    // MSAA + depth textures
     const msaaTexture = device.createTexture({
         size: { width: canvas.width, height: canvas.height },
         format: canvasFormat,
@@ -195,7 +179,6 @@ async function main() {
         usage: GPUTextureUsage.RENDER_ATTACHMENT,
     });
 
-    // Bind group (uniforms)
     const bindGroup = device.createBindGroup({
         layout: pipeline.getBindGroupLayout(0),
         entries: [
@@ -206,7 +189,6 @@ async function main() {
         ],
     });
 
-    // Trackball setup
     const zEye = 4;
     const at = vec3(0, 0, 0);
     const up = vec3(0, 1, 0);
@@ -219,7 +201,6 @@ async function main() {
 
     let isDragging = false;
 
-    // Touch -> mouse events (trackball)
     canvas.addEventListener("touchstart", function (event) {
         event.preventDefault();
         if (event.targetTouches.length === 1) {
@@ -261,7 +242,6 @@ async function main() {
         }
     });
 
-    // Map mouse position to virtual trackball sphere
     function mapEventCoordsToSphere(event) {
         const rect = event.target.getBoundingClientRect();
         const x = event.clientX - rect.left;
@@ -273,7 +253,6 @@ async function main() {
         return normalize(orthographicHyperbolicMapping(px, py));
     }
 
-    // Holroyd mapping: sphere near center, hyperbolic sheet near edge
     function orthographicHyperbolicMapping(px, py) {
         const d = Math.sqrt(px * px + py * py);
         if (d < 1.0 / Math.SQRT2) {
@@ -283,7 +262,6 @@ async function main() {
         }
     }
 
-    // Mouse handlers for quaternion trackball
     canvas.addEventListener("mousedown", function (event) {
         u = mapEventCoordsToSphere(event);
         isDragging = true;
@@ -311,7 +289,6 @@ async function main() {
     });
 
     function render() {
-        // Read UI values
         const {
             emittedRadiance,
             ambientRadiance,
@@ -320,14 +297,12 @@ async function main() {
             shininess,
         } = getOptions();
 
-        // Camera from quaternion rotation
         const eye = add(q_rot.apply(vec3(0, 0, zEye)), at);
         const up_rotated = q_rot.apply(up);
 
         const V = lookAt(eye, at, up_rotated);
         const mvp = mult(projection, mult(V, M));
 
-        // Pack uniforms: eye + lighting params
         const uniformFloats = new Float32Array([
             ...flatten(eye),
             emittedRadiance,
@@ -339,7 +314,6 @@ async function main() {
         device.queue.writeBuffer(uniformBuffer, 0, uniformFloats);
         device.queue.writeBuffer(uniformBuffer, 4 * 8, flatten(mvp));
 
-        // Render pass
         const encoder = device.createCommandEncoder();
         const pass = encoder.beginRenderPass({
             colorAttachments: [
@@ -376,7 +350,6 @@ async function main() {
         device.queue.submit([encoder.finish()]);
     }
 
-    // Initial render + re-render on UI change
     setupInputListeners(() => {
         requestAnimationFrame(render);
     });

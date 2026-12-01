@@ -108,14 +108,12 @@ async function main() {
             GPUTextureUsage.TEXTURE_BINDING |
             GPUTextureUsage.RENDER_ATTACHMENT,
     });
-    // flipY aligns the image origin with the texture coordinate convention.
     device.queue.copyExternalImageToTexture(
         { source: img, flipY: true },
         { texture: textureGround },
         { width: img.width, height: img.height },
     );
 
-    // clamp-to-edge prevents the ground texture from repeating outside [0, 1].
     textureGround.sampler = device.createSampler({
         addressModeU: "clamp-to-edge",
         addressModeV: "clamp-to-edge",
@@ -143,13 +141,11 @@ async function main() {
 
     const bgColor = vec4(0.3921, 0.5843, 0.9294, 1.0);
 
-    // visibility is a single f32; pad the uniform buffer to 16 bytes.
     const uniformBuffer = device.createBuffer({
         size: sizeof["mat4"] + 4 * 4,
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
 
-    // visibility is a single f32; pad the uniform buffer to 16 bytes.
     const uniformBufferShadow = device.createBuffer({
         size: sizeof["mat4"] + 4 * 4,
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
@@ -216,7 +212,6 @@ async function main() {
         primitive: {
             topology: "triangle-list",
             frontFace: "ccw",
-            // No culling so both sides of the shadow polygons are visible.
             cullMode: "none",
         },
         multisample: { count: msaaCount },
@@ -247,7 +242,6 @@ async function main() {
         multisample: { count: msaaCount },
         depthStencil: {
             depthWriteEnabled: true,
-            // "greater" draws only fragments behind the caster, producing the shadow.
             depthCompare: "greater",
             format: "depth24plus",
         },
@@ -306,7 +300,6 @@ async function main() {
     let angle = 90;
 
     function render() {
-        // Small offset avoids z-fighting between shadows and the ground.
         const epsilon = 0.0001;
         const r = 2.0;
         const l = vec3(r * Math.sin(angle), 2, -2 + r * Math.cos(angle));

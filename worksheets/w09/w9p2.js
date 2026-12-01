@@ -384,7 +384,6 @@ async function main() {
     document.getElementById("toggle-animate-light").onclick = () => {
         animateLight = !animateLight;
 
-        // Start the loop only when this is the first active animation.
         if (animateLight && !animateTeapot) {
             lastTime = performance.now();
             requestAnimationFrame(animate);
@@ -394,7 +393,6 @@ async function main() {
     document.getElementById("toggle-animate-teapot").onclick = () => {
         animateTeapot = !animateTeapot;
 
-        // Start the loop only when this is the first active animation.
         if (animateTeapot && !animateLight) {
             lastTime = performance.now();
             requestAnimationFrame(animate);
@@ -530,7 +528,6 @@ async function main() {
         updateUniforms();
         render();
 
-        // Keep the loop alive only while something is animating.
         if (animateLight || animateTeapot) {
             requestAnimationFrame(animate);
         }

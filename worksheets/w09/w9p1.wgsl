@@ -85,7 +85,6 @@ fn main_fs_teapot(
     @location(2) normal: vec4f
 ) -> @location(0) vec4f {
 
-    // Interpolation breaks unit length, so renormalize.
     let n = normalize(normal.xyz);
 
     let k_d = vec3f(1) * uniforms.k_d;
@@ -109,7 +108,6 @@ fn main_fs_teapot(
 
     let L_ra = k_a * L_a;
 
-    // Hide specular highlights on back-facing fragments.
     let L_P_rs_select = select(vec3f(0, 0, 0), L_P_rs, dot(n, omega_i) > 0.0);
 
     let L_o = L_rd + L_ra + L_P_rs_select;

@@ -142,13 +142,11 @@ async function main() {
 
     const bgColor = vec4(1.0, 1.0, 1.0, 1.0);
 
-    // visibility is a single f32; pad the uniform buffer to 16 bytes.
     const uniformBuffer = device.createBuffer({
         size: sizeof["mat4"] + 4 * 4,
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
 
-    // visibility is a single f32; pad the uniform buffer to 16 bytes.
     const uniformBufferShadow = device.createBuffer({
         size: sizeof["mat4"] + 4 * 4,
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
@@ -262,7 +260,6 @@ async function main() {
         multisample: { count: msaaCount },
         depthStencil: {
             depthWriteEnabled: true,
-            // "greater" avoids drawing shadow fragments in front of the caster.
             depthCompare: "greater",
             format: "depth24plus",
         },
@@ -320,7 +317,6 @@ async function main() {
     let angle = 90;
 
     function render() {
-        // Small offset avoids z-fighting between shadows and the ground.
         const epsilon = 0.0001;
         const r = 2.0;
         const l = vec3(r * Math.sin(angle), 2, -2 + r * Math.cos(angle));

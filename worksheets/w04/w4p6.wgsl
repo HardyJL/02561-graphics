@@ -34,7 +34,6 @@ fn main_vs(@location(0)inPos: vec3f) -> VSOut {
 @fragment
 fn main_fs(in: VSOut) -> @location(0) vec4f {
 
-    // Interpolation breaks unit length, so renormalize.
     let n = normalize(in.nrm);
 
     let omega_i = vec3f(0.0, 0.0, 1.0);
