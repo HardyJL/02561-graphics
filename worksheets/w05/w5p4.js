@@ -9,8 +9,8 @@ async function main() {
     const canvasFormat = navigator.gpu.getPreferredCanvasFormat();
     context.configure({ device, format: canvasFormat });
 
-    const objFilename = "../assets/suzanne.obj";
-    const obj = await readOBJFile(objFilename, 1.0, true);
+    const objectFilename = "../assets/suzanne.obj";
+    const objectData = await readOBJFile(objectFilename, 1.0, true);
 
     const emittedRadianceSlider = document.getElementById("emitted-radiance");
     const ambientRadianceSlider = document.getElementById("ambient-radiance");
@@ -22,7 +22,7 @@ async function main() {
     let La = parseFloat(ambientRadianceSlider.value);
     let kd = parseFloat(diffuseSlider.value);
     let ks = parseFloat(specularSlider.value);
-    let s = parseFloat(shininessSlider.value);
+    let shininess = parseFloat(shininessSlider.value);
 
     const request = () => requestAnimationFrame(render);
     emittedRadianceSlider.oninput = () => {
@@ -42,7 +42,7 @@ async function main() {
         request();
     };
     shininessSlider.oninput = () => {
-        s = parseFloat(shininessSlider.value);
+        shininess = parseFloat(shininessSlider.value);
         request();
     };
 
@@ -56,10 +56,10 @@ async function main() {
         }
     };
 
-    const positions = obj.vertices;
-    const colors = obj.colors;
-    const normals = obj.normals;
-    const indices = obj.indices;
+    const positions = objectData.vertices;
+    const colors = objectData.colors;
+    const normals = objectData.normals;
+    const indices = objectData.indices;
 
     const positionBuffer = device.createBuffer({
         size: sizeof["vec4"] * positions.length,
@@ -79,11 +79,11 @@ async function main() {
     });
     device.queue.writeBuffer(normalBuffer, 0, flatten(normals));
 
-    const indicesBuffer = device.createBuffer({
+    const indexBuffer = device.createBuffer({
         size: indices.byteLength,
         usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST,
     });
-    device.queue.writeBuffer(indicesBuffer, 0, indices);
+    device.queue.writeBuffer(indexBuffer, 0, indices);
 
     const positionBufferLayout = {
         arrayStride: sizeof["vec4"],
@@ -103,7 +103,7 @@ async function main() {
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
 
-    const Mst = mat4(
+    const depthCorrectionMatrix = mat4(
         1.0,
         0.0,
         0.0,
@@ -125,25 +125,25 @@ async function main() {
     const M = mult(translate(0, -0.6, 0), scalem(0.9, 0.9, 0.9));
 
     let projection = perspective(45, canvas.width / canvas.height, 0.1, 100);
-    projection = mult(Mst, projection);
+    projection = mult(depthCorrectionMatrix, projection);
 
-    const r = 4.0;
+    const orbitRadius = 4.0;
     let angle = 0.0;
 
     const lightWorld = vec3(2.5, 2.5, 2.5);
 
-    const wgslFile = document.getElementById("wgsl").src;
-    const wgslCode = await fetch(wgslFile, { cache: "reload" }).then((r) =>
-        r.text(),
+    const shaderFile = document.getElementById("wgsl").src;
+    const shaderCode = await fetch(shaderFile, { cache: "reload" }).then((response) =>
+        response.text(),
     );
-    const wgsl = device.createShaderModule({ code: wgslCode });
+    const shaderModule = device.createShaderModule({ code: shaderCode });
 
-    const msaaCount = 4;
+    const multisampleCount = 4;
 
     const pipeline = device.createRenderPipeline({
         layout: "auto",
         vertex: {
-            module: wgsl,
+            module: shaderModule,
             entryPoint: "main_vs",
             buffers: [
                 positionBufferLayout,
@@ -152,7 +152,7 @@ async function main() {
             ],
         },
         fragment: {
-            module: wgsl,
+            module: shaderModule,
             entryPoint: "main_fs",
             targets: [{ format: canvasFormat }],
         },
@@ -161,7 +161,7 @@ async function main() {
             frontFace: "ccw",
             cullMode: "back",
         },
-        multisample: { count: msaaCount },
+        multisample: { count: multisampleCount },
         depthStencil: {
             depthWriteEnabled: true,
             depthCompare: "less",
@@ -169,17 +169,17 @@ async function main() {
         },
     });
 
-    const msaaTexture = device.createTexture({
+    const multisampleTexture = device.createTexture({
         size: { width: canvas.width, height: canvas.height },
         format: canvasFormat,
-        sampleCount: msaaCount,
+        sampleCount: multisampleCount,
         usage: GPUTextureUsage.RENDER_ATTACHMENT,
     });
 
     const depthTexture = device.createTexture({
         size: { width: canvas.width, height: canvas.height },
         format: "depth24plus",
-        sampleCount: msaaCount,
+        sampleCount: multisampleCount,
         usage: GPUTextureUsage.RENDER_ATTACHMENT,
     });
 
@@ -188,25 +188,25 @@ async function main() {
         entries: [{ binding: 0, resource: { buffer: uniformBuffer } }],
     });
 
-    const bgcolor = vec4(0.3921, 0.5843, 0.9294, 1.0);
+    const backgroundColor = vec4(0.3921, 0.5843, 0.9294, 1.0);
 
     function render() {
-        const eyeWorld = vec3(r * Math.sin(angle), 0.6, r * Math.cos(angle));
+        const eyeWorld = vec3(orbitRadius * Math.sin(angle), 0.6, orbitRadius * Math.cos(angle));
         const V = lookAt(eyeWorld, vec3(0, 0, 0), vec3(0, 1, 0));
 
-        const MV = mult(V, M);
-        const MVP = mult(projection, MV);
+        const modelView = mult(V, M);
+        const modelViewProjections = mult(projection, modelView);
 
-        const normalMat = transpose(inverse(MV));
+        const normalMatrix = transpose(inverse(modelView));
 
-        const lightView4 = mult(
+        const lightViewVector4 = mult(
             V,
             vec4(lightWorld[0], lightWorld[1], lightWorld[2], 1.0),
         );
         const lightView = vec4(
-            lightView4[0],
-            lightView4[1],
-            lightView4[2],
+            lightViewVector4[0],
+            lightViewVector4[1],
+            lightViewVector4[2],
             1.0,
         );
 
@@ -223,37 +223,37 @@ async function main() {
         device.queue.writeBuffer(
             uniformBuffer,
             32,
-            new Float32Array([s, 0, 0, 0]),
+            new Float32Array([shininess, 0, 0, 0]),
         );
         device.queue.writeBuffer(
             uniformBuffer,
             48,
-            new Float32Array(flatten(MVP)),
+            new Float32Array(flatten(modelViewProjections)),
         );
         device.queue.writeBuffer(
             uniformBuffer,
             112,
-            new Float32Array(flatten(MV)),
+            new Float32Array(flatten(modelView)),
         );
         device.queue.writeBuffer(
             uniformBuffer,
             176,
-            new Float32Array(flatten(normalMat)),
+            new Float32Array(flatten(normalMatrix)),
         );
 
-        const encoder = device.createCommandEncoder();
-        const pass = encoder.beginRenderPass({
+        const commandEncoder = device.createCommandEncoder();
+        const renderPass = commandEncoder.beginRenderPass({
             colorAttachments: [
                 {
-                    view: msaaTexture.createView(),
+                    view: multisampleTexture.createView(),
                     resolveTarget: context.getCurrentTexture().createView(),
                     loadOp: "clear",
                     storeOp: "store",
                     clearValue: {
-                        r: bgcolor[0],
-                        g: bgcolor[1],
-                        b: bgcolor[2],
-                        a: bgcolor[3],
+                        r: backgroundColor[0],
+                        g: backgroundColor[1],
+                        b: backgroundColor[2],
+                        a: backgroundColor[3],
                     },
                 },
             ],
@@ -265,21 +265,21 @@ async function main() {
             },
         });
 
-        pass.setPipeline(pipeline);
-        pass.setBindGroup(0, bindGroup);
-        pass.setIndexBuffer(indicesBuffer, "uint32");
-        pass.setVertexBuffer(0, positionBuffer);
-        pass.setVertexBuffer(1, colorBuffer);
-        pass.setVertexBuffer(2, normalBuffer);
-        pass.drawIndexed(indices.length);
+        renderPass.setPipeline(pipeline);
+        renderPass.setBindGroup(0, bindGroup);
+        renderPass.setIndexBuffer(indexBuffer, "uint32");
+        renderPass.setVertexBuffer(0, positionBuffer);
+        renderPass.setVertexBuffer(1, colorBuffer);
+        renderPass.setVertexBuffer(2, normalBuffer);
+        renderPass.drawIndexed(indices.length);
 
-        pass.end();
-        device.queue.submit([encoder.finish()]);
+        renderPass.end();
+        device.queue.submit([commandEncoder.finish()]);
     }
 
-    function animate(ts) {
-        angle += (ts - lastTime) * 0.0018;
-        lastTime = ts;
+    function animate(timestamp) {
+        angle += (timestamp - lastTime) * 0.0018;
+        lastTime = timestamp;
 
         render();
         if (shouldAnimate) requestAnimationFrame(animate);

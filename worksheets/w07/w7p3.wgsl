@@ -1,6 +1,6 @@
 struct Uniforms {
-    mvp: mat4x4f,
-    mtex: mat4x4f,
+    modelViewProjection: mat4x4f,
+    textureMatrix: mat4x4f,
     eye: vec3f,
     reflective: u32,
 }
@@ -16,30 +16,30 @@ struct VSOut {
     @builtin(position)
     position: vec4f,
     @location(0)
-    texCoord: vec4f,
+    textureCoordinates: vec4f,
 }
 
 @vertex
-fn main_vs(@location(0)inPos: vec4f, @builtin(instance_index) instance: u32) -> VSOut {
-    var vsOut: VSOut;
+fn main_vs(@location(0)inputPosition: vec4f, @builtin(instance_index) instance: u32) -> VSOut {
+    var vertexShaderOutput: VSOut;
 
-    vsOut.position = uniforms.mvp * inPos;
+    vertexShaderOutput.position = uniforms.modelViewProjection * inputPosition;
 
-    vsOut.texCoord = uniforms.mtex * inPos;
-    return vsOut;
+    vertexShaderOutput.textureCoordinates = uniforms.textureMatrix * inputPosition;
+    return vertexShaderOutput;
 }
 
 @fragment
-fn main_fs(@location(0)texCoord: vec4f) -> @location(0) vec4f {
+fn main_fs(@location(0)textureCoordinates: vec4f) -> @location(0) vec4f {
 
-    let coord = normalize(texCoord.xyz);
+    let coordinate = normalize(textureCoordinates.xyz);
 
-    let incident = normalize(texCoord.xyz - uniforms.eye);
+    let incident = normalize(textureCoordinates.xyz - uniforms.eye);
 
-    let reflectDir = reflect(incident, coord);
+    let reflectionDirection = reflect(incident, coordinate);
 
-    let coordFinal = select(coord, reflectDir, uniforms.reflective == 1u);
+    let finalCoordinate = select(coordinate, reflectionDirection, uniforms.reflective == 1u);
 
-    let texColor = textureSample(cubeMap, mySampler, coordFinal);
-    return texColor;
+    let textureColor = textureSample(cubeMap, mySampler, finalCoordinate);
+    return textureColor;
 }

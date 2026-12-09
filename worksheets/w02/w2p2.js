@@ -3,8 +3,8 @@ window.onload = function () {
     main();
 };
 async function main() {
-    const gpu = navigator.gpu;
-    const adapter = await gpu.requestAdapter();
+    const graphicsProcessingUnit = navigator.gpu;
+    const adapter = await graphicsProcessingUnit.requestAdapter();
     const device = await adapter.requestDevice();
     const canvas = document.getElementById("my-canvas");
     canvas.addEventListener("click", clickHandler);
@@ -35,7 +35,7 @@ async function main() {
 
     function addPoint(array, point, size) {
         const offset = size / 2;
-        const pointCoords = [
+        const pointCoordinates = [
             vec2(point[0] - offset, point[1] - offset),
             vec2(point[0] + offset, point[1] - offset),
             vec2(point[0] - offset, point[1] + offset),
@@ -43,35 +43,35 @@ async function main() {
             vec2(point[0] + offset, point[1] - offset),
             vec2(point[0] + offset, point[1] + offset),
         ];
-        array.push.apply(array, pointCoords);
-        return pointCoords.length;
+        array.push.apply(array, pointCoordinates);
+        return pointCoordinates.length;
     }
 
     const pointSize = 20 * (2 / canvas.height);
     let positions = [];
     let pointColors = [];
 
-    function clickHandler(ev) {
-        const bounding = ev.target.getBoundingClientRect();
-        const x = (ev.clientX - bounding.left) / bounding.width;
-        const y = (ev.clientY - bounding.top) / bounding.height;
+    function clickHandler(event) {
+        const boundingRectangle = event.target.getBoundingClientRect();
+        const x = (event.clientX - boundingRectangle.left) / boundingRectangle.width;
+        const y = (event.clientY - boundingRectangle.top) / boundingRectangle.height;
 
-        const mousepos = vec2(2 * x - 1, 1 - 2 * y);
-        const numVerts = addPoint(positions, mousepos, pointSize);
+        const mousePosition = vec2(2 * x - 1, 1 - 2 * y);
+        const numberOfVertices = addPoint(positions, mousePosition, pointSize);
         const selectedColor = colors[colorsMenu.selectedIndex];
-        const c = vec4(
+        const color = vec4(
             selectedColor.r,
             selectedColor.g,
             selectedColor.b,
             selectedColor.a,
         );
-        for (let i = 0; i < numVerts; i++) {
-            pointColors.push(c);
+        for (let i = 0; i < numberOfVertices; i++) {
+            pointColors.push(color);
         }
         render();
     }
 
-    function clearHandler(ev) {
+    function clearHandler(event) {
         positions = [];
         pointColors = [];
         colorsIndex = clearMenu.selectedIndex;
@@ -105,18 +105,18 @@ async function main() {
         ],
     };
 
-    const wgsl = device.createShaderModule({
+    const shaderModule = device.createShaderModule({
         code: document.getElementById("wgsl").text,
     });
     const pipeline = device.createRenderPipeline({
         layout: "auto",
         vertex: {
-            module: wgsl,
+            module: shaderModule,
             entryPoint: "main_vs",
             buffers: [positionBufferLayout, colorBufferLayout],
         },
         fragment: {
-            module: wgsl,
+            module: shaderModule,
             entryPoint: "main_fs",
             targets: [{ format: canvasFormat }],
         },
@@ -135,8 +135,8 @@ async function main() {
         });
         device.queue.writeBuffer(colorBuffer, 0, flatten(pointColors));
 
-        const encoder = device.createCommandEncoder();
-        const pass = encoder.beginRenderPass({
+        const commandEncoder = device.createCommandEncoder();
+        const renderPass = commandEncoder.beginRenderPass({
             colorAttachments: [
                 {
                     view: context.getCurrentTexture().createView(),
@@ -147,12 +147,12 @@ async function main() {
             ],
         });
 
-        pass.setPipeline(pipeline);
-        pass.setVertexBuffer(0, positionBuffer);
-        pass.setVertexBuffer(1, colorBuffer);
-        pass.draw(positions.length);
-        pass.end();
-        device.queue.submit([encoder.finish()]);
+        renderPass.setPipeline(pipeline);
+        renderPass.setVertexBuffer(0, positionBuffer);
+        renderPass.setVertexBuffer(1, colorBuffer);
+        renderPass.draw(positions.length);
+        renderPass.end();
+        device.queue.submit([commandEncoder.finish()]);
     }
     render();
 }

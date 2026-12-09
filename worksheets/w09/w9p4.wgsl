@@ -1,15 +1,15 @@
 struct Uniforms {
-    mvp: mat4x4f,
+    modelViewProjection: mat4x4f,
     model: mat4x4f,
-    light_mvp: mat4x4f,
+    lightModelViewProjection: mat4x4f,
     eye: vec3f,
     visibility: f32,
-    light_pos: vec3f,
+    lightPosition: vec3f,
     L_e: f32,
     L_a: f32,
     k_d: f32,
     k_s: f32,
-    s: f32,
+    shininess: f32,
 }
 
 @group(0) @binding(0)
@@ -24,28 +24,28 @@ var ourTexture: texture_2d<f32>;
 @group(0) @binding(3)
 var shadowMap: texture_2d<f32>;
 
-fn shadowVisibility(worldPos: vec4f) -> f32 {
+fn shadowVisibility(worldPosition: vec4f) -> f32 {
 
-    let lightClip = uniforms.light_mvp * worldPos;
+    let lightClipPosition = uniforms.lightModelViewProjection * worldPosition;
 
-    if lightClip.w <= 0.0 {
+    if lightClipPosition.w <= 0.0 {
         return 1.0;
     }
 
-    let lightNdc = lightClip.xyz / lightClip.w;
-    let uv = vec2f(
-        lightNdc.x * 0.5 + 0.5,
-        0.5 - lightNdc.y * 0.5
+    let lightNormalizedDeviceCoordinates = lightClipPosition.xyz / lightClipPosition.w;
+    let textureCoordinates = vec2f(
+        lightNormalizedDeviceCoordinates.x * 0.5 + 0.5,
+        0.5 - lightNormalizedDeviceCoordinates.y * 0.5
     );
 
-    if uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0
-        || lightNdc.z < 0.0 || lightNdc.z > 1.0 {
+    if textureCoordinates.x < 0.0 || textureCoordinates.x > 1.0 || textureCoordinates.y < 0.0 || textureCoordinates.y > 1.0
+        || lightNormalizedDeviceCoordinates.z < 0.0 || lightNormalizedDeviceCoordinates.z > 1.0 {
         return 1.0;
     }
 
-    let dims = vec2i(textureDimensions(shadowMap));
-    let coord = clamp(vec2i(uv * vec2f(dims)), vec2i(0), dims - vec2i(1));
-    let maxCoord = dims - vec2i(1);
+    let dimensions = vec2i(textureDimensions(shadowMap));
+    let coordinate = clamp(vec2i(textureCoordinates * vec2f(dimensions)), vec2i(0), dimensions - vec2i(1));
+    let maximumCoordinate = dimensions - vec2i(1);
 
     let bias = 0.001;
 
@@ -55,10 +55,10 @@ fn shadowVisibility(worldPos: vec4f) -> f32 {
 
     for (var y: i32 = -radius; y <= radius; y = y + 1) {
         for (var x: i32 = -radius; x <= radius; x = x + 1) {
-            let sampleCoord = clamp(coord + vec2i(x, y), vec2i(0), maxCoord);
-            let depth = textureLoad(shadowMap, sampleCoord, 0).r;
+            let sampleCoordinate = clamp(coordinate + vec2i(x, y), vec2i(0), maximumCoordinate);
+            let depth = textureLoad(shadowMap, sampleCoordinate, 0).r;
 
-            litSamples += select(1.0, 0.0, lightNdc.z > depth + bias);
+            litSamples += select(1.0, 0.0, lightNormalizedDeviceCoordinates.z > depth + bias);
             sampleCount += 1.0;
         }
     }
@@ -70,78 +70,78 @@ struct VSOutGround {
     @builtin(position)
     position: vec4f,
     @location(0)
-    texCoord: vec2f,
+    textureCoordinates: vec2f,
     @location(1)
-    worldPos: vec4f,
+    worldPosition: vec4f,
 }
 
 @vertex
 fn main_vs_ground(
-    @location(0)inPos: vec4f,
-    @location(3) texCoord: vec2f,
+    @location(0)inputPosition: vec4f,
+    @location(3) textureCoordinates: vec2f,
     @builtin(instance_index) instance: u32
 ) -> VSOutGround {
-    var vsOut: VSOutGround;
+    var vertexShaderOutput: VSOutGround;
 
-    vsOut.position = uniforms.mvp * inPos;
-    vsOut.texCoord = texCoord;
-    vsOut.worldPos = uniforms.model * inPos;
+    vertexShaderOutput.position = uniforms.modelViewProjection * inputPosition;
+    vertexShaderOutput.textureCoordinates = textureCoordinates;
+    vertexShaderOutput.worldPosition = uniforms.model * inputPosition;
 
-    return vsOut;
+    return vertexShaderOutput;
 }
 
 @fragment
 fn main_fs_ground(
-    @location(0)texCoords: vec2f,
-    @location(1) worldPos: vec4f
+    @location(0)textureCoordinates: vec2f,
+    @location(1) worldPosition: vec4f
 ) -> @location(0) vec4f {
 
-    let texColor = textureSample(ourTexture, ourSampler, texCoords);
-    let lit = shadowVisibility(worldPos);
+    let textureColor = textureSample(ourTexture, ourSampler, textureCoordinates);
+    let lit = shadowVisibility(worldPosition);
 
     let shade = uniforms.L_a + (1.0 - uniforms.L_a) * lit;
 
-    return texColor * vec4f(vec3f(uniforms.visibility * shade), 1.0);
+    return textureColor * vec4f(vec3f(uniforms.visibility * shade), 1.0);
 }
 
 struct VSOut {
     @builtin(position)
     position: vec4f,
     @location(0)
-    inPos: vec4f,
+    inputPosition: vec4f,
     @location(1)
     color: vec4f,
     @location(2)
     normal: vec4f,
     @location(3)
-    worldPos: vec4f,
+    worldPosition: vec4f,
 }
 
 @vertex
 fn main_vs_teapot(
-    @location(0)inPos: vec4f,
+    @location(0)inputPosition: vec4f,
     @location(1) color: vec4f,
     @location(2) normal: vec4f,
     @builtin(instance_index) instance: u32
 ) -> VSOut {
-    var vsOut: VSOut;
+    var vertexShaderOutput: VSOut;
 
-    vsOut.position = uniforms.mvp * inPos;
+    vertexShaderOutput.position = uniforms.modelViewProjection * inputPosition;
 
-    vsOut.inPos = inPos;
-    vsOut.color = color;
-    vsOut.normal = normal;
-    vsOut.worldPos = uniforms.model * inPos;
+    vertexShaderOutput.inputPosition = inputPosition;
+    vertexShaderOutput.color = color;
+    vertexShaderOutput.normal = normal;
+    vertexShaderOutput.worldPosition = uniforms.model * inputPosition;
 
-    return vsOut;
+    return vertexShaderOutput;
 }
 
 @fragment
 fn main_fs_teapot(
-    @location(0)inPos: vec4f,
+    @location(0)inputPosition: vec4f,
     @location(1) color: vec4f,
     @location(2) normal: vec4f,
-    @location(3) worldPos: vec4f
+    @location(3) worldPosition: vec4f
 ) -> @location(0) vec4f {
 
     let n = normalize(normal.xyz);
@@ -150,20 +150,20 @@ fn main_fs_teapot(
     let k_a = k_d;
     let k_s = vec3f(1, 1, 1) * uniforms.k_s;
 
-    let l_e = -normalize(uniforms.light_pos - (uniforms.model * inPos).xyz);
+    let l_e = -normalize(uniforms.lightPosition - (uniforms.model * inputPosition).xyz);
     let omega_i = -l_e;
 
     let L_e = vec3f(1, 1, 1) * uniforms.L_e;
     let L_i = L_e;
     let L_a = vec3f(1, 1, 1) * uniforms.L_a;
 
-    let w_o = normalize(uniforms.eye - inPos.xyz);
+    let w_o = normalize(uniforms.eye - inputPosition.xyz);
 
     let w_r = 2 * dot(omega_i, n) * n - omega_i;
 
-    let lit = shadowVisibility(worldPos);
+    let lit = shadowVisibility(worldPosition);
 
-    let L_P_rs = k_s * L_i * pow(max(dot(w_r, w_o), 0.0), uniforms.s) * lit;
+    let L_P_rs = k_s * L_i * pow(max(dot(w_r, w_o), 0.0), uniforms.shininess) * lit;
 
     let L_rd = k_d * L_e * max(dot(n, omega_i), 0.0) * lit;
 
@@ -182,12 +182,12 @@ struct VSOutShadow {
 }
 
 @vertex
-fn main_vs_shadow(@location(0)inPos: vec4f) -> VSOutShadow {
-    var vsOut: VSOutShadow;
+fn main_vs_shadow(@location(0)inputPosition: vec4f) -> VSOutShadow {
+    var vertexShaderOutput: VSOutShadow;
 
-    vsOut.position = uniforms.mvp * inPos;
+    vertexShaderOutput.position = uniforms.modelViewProjection * inputPosition;
 
-    return vsOut;
+    return vertexShaderOutput;
 }
 
 @fragment

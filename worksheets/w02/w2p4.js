@@ -3,8 +3,8 @@ window.onload = function () {
     main();
 };
 async function main() {
-    const gpu = navigator.gpu;
-    const adapter = await gpu.requestAdapter();
+    const graphicsProcessingUnit = navigator.gpu;
+    const adapter = await graphicsProcessingUnit.requestAdapter();
     const device = await adapter.requestDevice();
     const canvas = document.getElementById("my-canvas");
     canvas.addEventListener("click", clickHandler);
@@ -55,7 +55,7 @@ async function main() {
 
     function addPoint(array, point, size) {
         const offset = size / 2;
-        const pointCoords = [
+        const pointCoordinates = [
             vec2(point[0] - offset, point[1] - offset),
             vec2(point[0] + offset, point[1] - offset),
             vec2(point[0] - offset, point[1] + offset),
@@ -63,31 +63,31 @@ async function main() {
             vec2(point[0] + offset, point[1] - offset),
             vec2(point[0] + offset, point[1] + offset),
         ];
-        array.push.apply(array, pointCoords);
-        return pointCoords.length;
+        array.push.apply(array, pointCoordinates);
+        return pointCoordinates.length;
     }
 
     function addCircle(
-        posArray,
-        colArray,
+        positionArray,
+        colorArray,
         center,
         radius,
         color,
-        numSegments = 100,
+        numberOfSegments = 100,
     ) {
-        for (let i = 0; i < numSegments; i++) {
-            const a1 = (2 * Math.PI * i) / numSegments;
-            const a2 = (2 * Math.PI * (i + 1)) / numSegments;
-            const p1 = vec2(
-                center[0] + radius * Math.cos(a1),
-                center[1] + radius * Math.sin(a1),
+        for (let i = 0; i < numberOfSegments; i++) {
+            const angle1 = (2 * Math.PI * i) / numberOfSegments;
+            const angle2 = (2 * Math.PI * (i + 1)) / numberOfSegments;
+            const point1 = vec2(
+                center[0] + radius * Math.cos(angle1),
+                center[1] + radius * Math.sin(angle1),
             );
-            const p2 = vec2(
-                center[0] + radius * Math.cos(a2),
-                center[1] + radius * Math.sin(a2),
+            const point2 = vec2(
+                center[0] + radius * Math.cos(angle2),
+                center[1] + radius * Math.sin(angle2),
             );
-            posArray.push(center, p1, p2);
-            colArray.push(color, color, color);
+            positionArray.push(center, point1, point2);
+            colorArray.push(color, color, color);
         }
     }
 
@@ -95,14 +95,14 @@ async function main() {
     let positions = [];
     let pointColors = [];
 
-    function clickHandler(ev) {
-        const bounding = ev.target.getBoundingClientRect();
-        const x = (ev.clientX - bounding.left) / bounding.width;
-        const y = (ev.clientY - bounding.top) / bounding.height;
+    function clickHandler(event) {
+        const boundingRectangle = event.target.getBoundingClientRect();
+        const x = (event.clientX - boundingRectangle.left) / boundingRectangle.width;
+        const y = (event.clientY - boundingRectangle.top) / boundingRectangle.height;
 
-        const mousepos = vec2(2 * x - 1, 1 - 2 * y);
+        const mousePosition = vec2(2 * x - 1, 1 - 2 * y);
         const selectedColor = colors[colorsMenu.selectedIndex];
-        const c = vec4(
+        const color = vec4(
             selectedColor.r,
             selectedColor.g,
             selectedColor.b,
@@ -110,43 +110,43 @@ async function main() {
         );
 
         if (mode === 0) {
-            const numVerts = addPoint(positions, mousepos, pointSize);
-            for (let i = 0; i < numVerts; i++) {
-                pointColors.push(c);
+            const numberOfVertices = addPoint(positions, mousePosition, pointSize);
+            for (let i = 0; i < numberOfVertices; i++) {
+                pointColors.push(color);
             }
         } else if (mode === 1) {
             if (recordedPoints.length < 2) {
-                const numVerts = addPoint(positions, mousepos, pointSize);
-                for (let i = 0; i < numVerts; i++) {
-                    pointColors.push(c);
+                const numberOfVertices = addPoint(positions, mousePosition, pointSize);
+                for (let i = 0; i < numberOfVertices; i++) {
+                    pointColors.push(color);
                 }
-                recordedPoints.push(mousepos);
+                recordedPoints.push(mousePosition);
             } else {
                 positions.splice(-12);
                 pointColors.splice(-12);
 
-                positions.push(recordedPoints[0], recordedPoints[1], mousepos);
-                pointColors.push(c, c, c);
+                positions.push(recordedPoints[0], recordedPoints[1], mousePosition);
+                pointColors.push(color, color, color);
 
                 recordedPoints = [];
             }
         } else if (mode === 2) {
             if (recordedPoints.length < 1) {
-                const numVerts = addPoint(positions, mousepos, pointSize);
-                for (let i = 0; i < numVerts; i++) {
-                    pointColors.push(c);
+                const numberOfVertices = addPoint(positions, mousePosition, pointSize);
+                for (let i = 0; i < numberOfVertices; i++) {
+                    pointColors.push(color);
                 }
-                recordedPoints.push(mousepos);
+                recordedPoints.push(mousePosition);
             } else {
                 positions.splice(-6);
                 pointColors.splice(-6);
 
                 const center = recordedPoints[0];
                 const radius = Math.hypot(
-                    mousepos[0] - center[0],
-                    mousepos[1] - center[1],
+                    mousePosition[0] - center[0],
+                    mousePosition[1] - center[1],
                 );
-                addCircle(positions, pointColors, center, radius, c);
+                addCircle(positions, pointColors, center, radius, color);
 
                 recordedPoints = [];
             }
@@ -154,7 +154,7 @@ async function main() {
         render();
     }
 
-    function clearHandler(ev) {
+    function clearHandler(event) {
         positions = [];
         pointColors = [];
         recordedPoints = [];
@@ -189,18 +189,18 @@ async function main() {
         ],
     };
 
-    const wgsl = device.createShaderModule({
+    const shaderModule = device.createShaderModule({
         code: document.getElementById("wgsl").text,
     });
     const pipeline = device.createRenderPipeline({
         layout: "auto",
         vertex: {
-            module: wgsl,
+            module: shaderModule,
             entryPoint: "main_vs",
             buffers: [positionBufferLayout, colorBufferLayout],
         },
         fragment: {
-            module: wgsl,
+            module: shaderModule,
             entryPoint: "main_fs",
             targets: [{ format: canvasFormat }],
         },
@@ -219,8 +219,8 @@ async function main() {
         });
         device.queue.writeBuffer(colorBuffer, 0, flatten(pointColors));
 
-        const encoder = device.createCommandEncoder();
-        const pass = encoder.beginRenderPass({
+        const commandEncoder = device.createCommandEncoder();
+        const renderPass = commandEncoder.beginRenderPass({
             colorAttachments: [
                 {
                     view: context.getCurrentTexture().createView(),
@@ -231,12 +231,12 @@ async function main() {
             ],
         });
 
-        pass.setPipeline(pipeline);
-        pass.setVertexBuffer(0, positionBuffer);
-        pass.setVertexBuffer(1, colorBuffer);
-        pass.draw(positions.length);
-        pass.end();
-        device.queue.submit([encoder.finish()]);
+        renderPass.setPipeline(pipeline);
+        renderPass.setVertexBuffer(0, positionBuffer);
+        renderPass.setVertexBuffer(1, colorBuffer);
+        renderPass.draw(positions.length);
+        renderPass.end();
+        device.queue.submit([commandEncoder.finish()]);
     }
     render();
 }

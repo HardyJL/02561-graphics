@@ -9,9 +9,9 @@ function subdivideSphere(positions, indices) {
         const i1 = indices[i * 3 + 1];
         const i2 = indices[i * 3 + 2];
 
-        const c01 = positions.length;
-        const c12 = positions.length + 1;
-        const c20 = positions.length + 2;
+        const midpoint01 = positions.length;
+        const midpoint12 = positions.length + 1;
+        const midpoint20 = positions.length + 2;
 
         positions.push(normalize(add(positions[i0], positions[i1])));
         positions.push(normalize(add(positions[i1], positions[i2])));
@@ -19,16 +19,16 @@ function subdivideSphere(positions, indices) {
 
         newIndices.push(
             i0,
-            c01,
-            c20,
-            c20,
-            c01,
-            c12,
-            c12,
-            c01,
+            midpoint01,
+            midpoint20,
+            midpoint20,
+            midpoint01,
+            midpoint12,
+            midpoint12,
+            midpoint01,
             i1,
-            c20,
-            c12,
+            midpoint20,
+            midpoint12,
             i2,
         );
     }
@@ -39,52 +39,52 @@ function getOptions() {
     return {
         mipmapEnabled: document.getElementById("toggle-mipmap").checked,
         wrappingMode: document.getElementById("texture-wrapping").value,
-        magFilter: document.getElementById("mag-filter").value,
-        minFilter: document.getElementById("min-filter").value,
+        magnificationFilter: document.getElementById("mag-filter").value,
+        minificationFilter: document.getElementById("min-filter").value,
         mipmapFilter: document.getElementById("mipmap-filter").value,
     };
 }
 
-function wireUI(onChange) {
-    const ids = [
+function wireframeUI(onChange) {
+    const identifiers = [
         "toggle-mipmap",
         "texture-wrapping",
         "mag-filter",
         "min-filter",
         "mipmap-filter",
     ];
-    for (const id of ids) document.getElementById(id).onchange = onChange;
+    for (const identifier of identifiers) document.getElementById(identifier).onchange = onChange;
 }
 
 async function loadImageBitmap(url) {
-    const resp = await fetch(url);
-    if (!resp.ok) throw new Error(`Failed to load: ${url}`);
-    const blob = await resp.blob();
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`Failed to load: ${url}`);
+    const blob = await response.blob();
     return await createImageBitmap(blob, { colorSpaceConversion: "none" });
 }
 
 async function loadCubemapWithFallback(files) {
     const bases = ["../textures/", "../cubemaps/"];
-    let lastErr = null;
+    let lastError = null;
     for (const base of bases) {
         try {
-            const imgs = await Promise.all(
-                files.map((f) => loadImageBitmap(base + f)),
+            const images = await Promise.all(
+                files.map((file) => loadImageBitmap(base + file)),
             );
-            return imgs;
-        } catch (e) {
-            lastErr = e;
+            return images;
+        } catch (error) {
+            lastError = error;
         }
     }
-    throw lastErr ?? new Error("Cubemap load failed.");
+    throw lastError ?? new Error("Cubemap load failed.");
 }
 
 window.onload = function () {
     main();
 };
 async function main() {
-    const gpu = navigator.gpu;
-    const adapter = await gpu.requestAdapter();
+    const graphicsProcessingUnit = navigator.gpu;
+    const adapter = await graphicsProcessingUnit.requestAdapter();
     if (!adapter) throw new Error("WebGPU adapter not available.");
     const device = await adapter.requestDevice();
     const canvas = document.getElementById("my-canvas");
@@ -97,14 +97,14 @@ async function main() {
         alphaMode: "opaque",
     });
 
-    const zFar = 0.9999;
-    const bgPositions = [
-        vec3(-1, -1, zFar),
-        vec3(1, -1, zFar),
-        vec3(1, 1, zFar),
-        vec3(-1, 1, zFar),
+    const farPlaneDistance = 0.9999;
+    const backgroundPositions = [
+        vec3(-1, -1, farPlaneDistance),
+        vec3(1, -1, farPlaneDistance),
+        vec3(1, 1, farPlaneDistance),
+        vec3(-1, 1, farPlaneDistance),
     ];
-    const bgIndices = new Uint32Array([0, 1, 2, 0, 2, 3]);
+    const backgroundIndices = new Uint32Array([0, 1, 2, 0, 2, 3]);
 
     const M_SQRT2 = Math.sqrt(2.0);
     const M_SQRT6 = Math.sqrt(6.0);
@@ -126,66 +126,66 @@ async function main() {
     }
 
     function makeVB(vec3Array) {
-        const b = device.createBuffer({
+        const buffer = device.createBuffer({
             size: sizeof["vec3"] * vec3Array.length,
             usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
         });
-        device.queue.writeBuffer(b, 0, flatten(vec3Array));
-        return b;
+        device.queue.writeBuffer(buffer, 0, flatten(vec3Array));
+        return buffer;
     }
 
-    function makeIB(u32) {
-        const b = device.createBuffer({
-            size: 4 * u32.length,
+    function makeIB(indices) {
+        const buffer = device.createBuffer({
+            size: 4 * indices.length,
             usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST,
         });
-        device.queue.writeBuffer(b, 0, u32);
-        return b;
+        device.queue.writeBuffer(buffer, 0, indices);
+        return buffer;
     }
 
-    const bgVB = makeVB(bgPositions);
-    const bgIB = makeIB(bgIndices);
+    const backgroundVertexBuffer = makeVB(backgroundPositions);
+    const backgroundIndexBuffer = makeIB(backgroundIndices);
 
-    const sphereVB = makeVB(spherePositions);
-    const sphereIB = makeIB(sphereIndices);
+    const sphereVertexBuffer = makeVB(spherePositions);
+    const sphereIndexBuffer = makeIB(sphereIndices);
 
-    const wgslFile = document.getElementById("wgsl").src;
-    const wgslCode = await fetch(wgslFile, { cache: "reload" }).then((r) =>
-        r.text(),
+    const shaderFile = document.getElementById("wgsl").src;
+    const shaderCode = await fetch(shaderFile, { cache: "reload" }).then((response) =>
+        response.text(),
     );
-    const wgsl = device.createShaderModule({ code: wgslCode });
+    const shaderModule = device.createShaderModule({ code: shaderCode });
 
-    const msaaCount = 4;
+    const multisampleCount = 4;
 
-    const msaaTexture = device.createTexture({
+    const multisampleTexture = device.createTexture({
         size: [canvas.width, canvas.height, 1],
         format: canvasFormat,
-        sampleCount: msaaCount,
+        sampleCount: multisampleCount,
         usage: GPUTextureUsage.RENDER_ATTACHMENT,
     });
 
     const depthTexture = device.createTexture({
         size: [canvas.width, canvas.height, 1],
         format: "depth24plus",
-        sampleCount: msaaCount,
+        sampleCount: multisampleCount,
         usage: GPUTextureUsage.RENDER_ATTACHMENT,
     });
 
-    const vLayout = {
+    const vertexBufferLayout = {
         arrayStride: sizeof["vec3"],
         attributes: [{ shaderLocation: 0, offset: 0, format: "float32x3" }],
     };
 
-    const pipelineBg = device.createRenderPipeline({
+    const backgroundPipeline = device.createRenderPipeline({
         layout: "auto",
-        vertex: { module: wgsl, entryPoint: "main_vs", buffers: [vLayout] },
+        vertex: { module: shaderModule, entryPoint: "main_vs", buffers: [vertexBufferLayout] },
         fragment: {
-            module: wgsl,
+            module: shaderModule,
             entryPoint: "main_fs",
             targets: [{ format: canvasFormat }],
         },
         primitive: { topology: "triangle-list", cullMode: "none" },
-        multisample: { count: msaaCount },
+        multisample: { count: multisampleCount },
         depthStencil: {
             depthWriteEnabled: false,
             depthCompare: "always",
@@ -193,11 +193,11 @@ async function main() {
         },
     });
 
-    const pipelineSphere = device.createRenderPipeline({
+    const spherePipeline = device.createRenderPipeline({
         layout: "auto",
-        vertex: { module: wgsl, entryPoint: "main_vs", buffers: [vLayout] },
+        vertex: { module: shaderModule, entryPoint: "main_vs", buffers: [vertexBufferLayout] },
         fragment: {
-            module: wgsl,
+            module: shaderModule,
             entryPoint: "main_fs",
             targets: [{ format: canvasFormat }],
         },
@@ -206,7 +206,7 @@ async function main() {
             frontFace: "ccw",
             cullMode: "back",
         },
-        multisample: { count: msaaCount },
+        multisample: { count: multisampleCount },
         depthStencil: {
             depthWriteEnabled: true,
             depthCompare: "less",
@@ -223,16 +223,16 @@ async function main() {
         "cm_front.png",
     ];
 
-    const imgs = await loadCubemapWithFallback(cubemapFiles);
-    const w = imgs[0].width,
-        h = imgs[0].height;
-    const mipCount = numMipLevels(w, h);
+    const images = await loadCubemapWithFallback(cubemapFiles);
+    const width = images[0].width,
+        height = images[0].height;
+    const mipmapCount = numMipLevels(width, height);
 
-    const cubeTex = device.createTexture({
+    const cubeTexture = device.createTexture({
         dimension: "2d",
-        size: [w, h, 6],
+        size: [width, height, 6],
         format: "rgba8unorm",
-        mipLevelCount: mipCount,
+        mipLevelCount: mipmapCount,
         usage:
             GPUTextureUsage.COPY_DST |
             GPUTextureUsage.TEXTURE_BINDING |
@@ -241,69 +241,69 @@ async function main() {
 
     for (let layer = 0; layer < 6; ++layer) {
         device.queue.copyExternalImageToTexture(
-            { source: imgs[layer], flipY: true },
-            { texture: cubeTex, mipLevel: 0, origin: [0, 0, layer] },
-            { width: w, height: h },
+            { source: images[layer], flipY: true },
+            { texture: cubeTexture, mipLevel: 0, origin: [0, 0, layer] },
+            { width: width, height: height },
         );
     }
 
-    generateMipmap(device, cubeTex);
+    generateMipmap(device, cubeTexture);
 
-    const OFF_MVP = 0;
-    const OFF_MTEX = sizeof["mat4"];
-    const OFF_EYE = sizeof["mat4"] * 2;
-    const VEC4_BYTES = sizeof["vec4"] ?? 16;
-    const OFF_FLAGS = OFF_EYE + VEC4_BYTES;
-    const UNIFORM_BYTES = OFF_FLAGS + 16;
+    const MODEL_VIEW_PROJECTION_OFFSET = 0;
+    const TEXTURE_MATRIX_OFFSET = sizeof["mat4"];
+    const EYE_OFFSET = sizeof["mat4"] * 2;
+    const VECTOR4_BYTES = sizeof["vec4"] ?? 16;
+    const FLAGS_OFFSET = EYE_OFFSET + VECTOR4_BYTES;
+    const UNIFORM_BUFFER_SIZE = FLAGS_OFFSET + 16;
 
-    const uniformBg = device.createBuffer({
-        size: UNIFORM_BYTES,
+    const backgroundUniformBuffer = device.createBuffer({
+        size: UNIFORM_BUFFER_SIZE,
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
 
-    const uniformSphere = device.createBuffer({
-        size: UNIFORM_BYTES,
+    const sphereUniformBuffer = device.createBuffer({
+        size: UNIFORM_BUFFER_SIZE,
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
 
     let sampler = null,
         cubeView = null,
-        bgBindGroup = null,
-        spBindGroup = null;
+        backgroundBindGroup = null,
+        sphereBindGroup = null;
 
     function rebuildSamplerViewAndBindGroups() {
-        const opt = getOptions();
+        const options = getOptions();
 
-        cubeView = cubeTex.createView({
+        cubeView = cubeTexture.createView({
             dimension: "cube",
             baseMipLevel: 0,
-            mipLevelCount: opt.mipmapEnabled ? mipCount : 1,
+            mipLevelCount: options.mipmapEnabled ? mipmapCount : 1,
         });
 
         sampler = device.createSampler({
-            addressModeU: opt.wrappingMode,
-            addressModeV: opt.wrappingMode,
-            addressModeW: opt.wrappingMode,
-            magFilter: opt.magFilter,
-            minFilter: opt.minFilter,
-            mipmapFilter: opt.mipmapEnabled ? opt.mipmapFilter : "nearest",
+            addressModeU: options.wrappingMode,
+            addressModeV: options.wrappingMode,
+            addressModeW: options.wrappingMode,
+            magFilter: options.magnificationFilter,
+            minFilter: options.minificationFilter,
+            mipmapFilter: options.mipmapEnabled ? options.mipmapFilter : "nearest",
         });
 
-        document.getElementById("mipmap-filter").disabled = !opt.mipmapEnabled;
+        document.getElementById("mipmap-filter").disabled = !options.mipmapEnabled;
 
-        bgBindGroup = device.createBindGroup({
-            layout: pipelineBg.getBindGroupLayout(0),
+        backgroundBindGroup = device.createBindGroup({
+            layout: backgroundPipeline.getBindGroupLayout(0),
             entries: [
-                { binding: 0, resource: { buffer: uniformBg } },
+                { binding: 0, resource: { buffer: backgroundUniformBuffer } },
                 { binding: 1, resource: sampler },
                 { binding: 2, resource: cubeView },
             ],
         });
 
-        spBindGroup = device.createBindGroup({
-            layout: pipelineSphere.getBindGroupLayout(0),
+        sphereBindGroup = device.createBindGroup({
+            layout: spherePipeline.getBindGroupLayout(0),
             entries: [
-                { binding: 0, resource: { buffer: uniformSphere } },
+                { binding: 0, resource: { buffer: sphereUniformBuffer } },
                 { binding: 1, resource: sampler },
                 { binding: 2, resource: cubeView },
             ],
@@ -312,7 +312,7 @@ async function main() {
 
     rebuildSamplerViewAndBindGroups();
 
-    const Mst = mat4(
+    const depthCorrectionMatrix = mat4(
         1.0,
         0.0,
         0.0,
@@ -331,51 +331,51 @@ async function main() {
         1.0,
     );
 
-    const fovy = 105;
+    const fieldOfViewY = 105;
     const projection = mult(
-        Mst,
-        perspective(fovy, canvas.width / canvas.height, 0.1, 100.0),
+        depthCorrectionMatrix,
+        perspective(fieldOfViewY, canvas.width / canvas.height, 0.1, 100.0),
     );
     const M = mat4();
-    const r = 2.2;
+    const orbitRadius = 2.2;
     let angle = 0.0;
 
     function rotationOnlyInverseView(V) {
-        const invV = inverse(V);
-        invV[0][3] = invV[1][3] = invV[2][3] = 0.0;
-        invV[3] = vec4(0.0, 0.0, 0.0, 1.0);
-        return invV;
+        const inverseView = inverse(V);
+        inverseView[0][3] = inverseView[1][3] = inverseView[2][3] = 0.0;
+        inverseView[3] = vec4(0.0, 0.0, 0.0, 1.0);
+        return inverseView;
     }
 
-    function writeUniforms(buf, mvp, mtex, eye3, reflectiveFlag) {
-        device.queue.writeBuffer(buf, OFF_MVP, flatten(mvp));
-        device.queue.writeBuffer(buf, OFF_MTEX, flatten(mtex));
-        const eye4 = vec4(eye3[0], eye3[1], eye3[2], 1.0);
-        device.queue.writeBuffer(buf, OFF_EYE, flatten(eye4));
+    function writeUniforms(buffer, modelViewProjection, textureMatrix, eyeVector3, reflectiveFlag) {
+        device.queue.writeBuffer(buffer, MODEL_VIEW_PROJECTION_OFFSET, flatten(modelViewProjection));
+        device.queue.writeBuffer(buffer, TEXTURE_MATRIX_OFFSET, flatten(textureMatrix));
+        const eyeVector4 = vec4(eyeVector3[0], eyeVector3[1], eyeVector3[2], 1.0);
+        device.queue.writeBuffer(buffer, EYE_OFFSET, flatten(eyeVector4));
         device.queue.writeBuffer(
-            buf,
-            OFF_FLAGS,
+            buffer,
+            FLAGS_OFFSET,
             new Uint32Array([reflectiveFlag, 0, 0, 0]),
         );
     }
 
     function render() {
-        const eye = vec3(r * Math.sin(angle), 0.0, r * Math.cos(angle));
+        const eye = vec3(orbitRadius * Math.sin(angle), 0.0, orbitRadius * Math.cos(angle));
         const V = lookAt(eye, vec3(0, 0, 0), vec3(0, 1, 0));
 
-        const mvpSphere = mult(projection, mult(V, M));
-        const invP = inverse(projection);
-        const invVRot = rotationOnlyInverseView(V);
-        const mtexBg = mult(invVRot, invP);
+        const sphereModelViewProjection = mult(projection, mult(V, M));
+        const inverseProjection = inverse(projection);
+        const inverseViewRotation = rotationOnlyInverseView(V);
+        const backgroundTextureMatrix = mult(inverseViewRotation, inverseProjection);
 
-        writeUniforms(uniformBg, mat4(), mtexBg, eye, 0);
-        writeUniforms(uniformSphere, mvpSphere, mat4(), eye, 1);
+        writeUniforms(backgroundUniformBuffer, mat4(), backgroundTextureMatrix, eye, 0);
+        writeUniforms(sphereUniformBuffer, sphereModelViewProjection, mat4(), eye, 1);
 
-        const encoder = device.createCommandEncoder();
-        const pass = encoder.beginRenderPass({
+        const commandEncoder = device.createCommandEncoder();
+        const renderPass = commandEncoder.beginRenderPass({
             colorAttachments: [
                 {
-                    view: msaaTexture.createView(),
+                    view: multisampleTexture.createView(),
                     resolveTarget: context.getCurrentTexture().createView(),
                     loadOp: "clear",
                     storeOp: "store",
@@ -390,20 +390,20 @@ async function main() {
             },
         });
 
-        pass.setPipeline(pipelineBg);
-        pass.setBindGroup(0, bgBindGroup);
-        pass.setVertexBuffer(0, bgVB);
-        pass.setIndexBuffer(bgIB, "uint32");
-        pass.drawIndexed(bgIndices.length);
+        renderPass.setPipeline(backgroundPipeline);
+        renderPass.setBindGroup(0, backgroundBindGroup);
+        renderPass.setVertexBuffer(0, backgroundVertexBuffer);
+        renderPass.setIndexBuffer(backgroundIndexBuffer, "uint32");
+        renderPass.drawIndexed(backgroundIndices.length);
 
-        pass.setPipeline(pipelineSphere);
-        pass.setBindGroup(0, spBindGroup);
-        pass.setVertexBuffer(0, sphereVB);
-        pass.setIndexBuffer(sphereIB, "uint32");
-        pass.drawIndexed(sphereIndices.length);
+        renderPass.setPipeline(spherePipeline);
+        renderPass.setBindGroup(0, sphereBindGroup);
+        renderPass.setVertexBuffer(0, sphereVertexBuffer);
+        renderPass.setIndexBuffer(sphereIndexBuffer, "uint32");
+        renderPass.drawIndexed(sphereIndices.length);
 
-        pass.end();
-        device.queue.submit([encoder.finish()]);
+        renderPass.end();
+        device.queue.submit([commandEncoder.finish()]);
     }
 
     let shouldAnimate = false;
@@ -417,15 +417,15 @@ async function main() {
         }
     };
 
-    function animate(t) {
-        const dt = t - lastTime;
-        lastTime = t;
-        angle += dt * 0.0012;
+    function animate(timestamp) {
+        const deltaTime = timestamp - lastTime;
+        lastTime = timestamp;
+        angle += deltaTime * 0.0012;
         render();
         if (shouldAnimate) requestAnimationFrame(animate);
     }
 
-    wireUI(() => {
+    wireframeUI(() => {
         rebuildSamplerViewAndBindGroups();
         render();
     });

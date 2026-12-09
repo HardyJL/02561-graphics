@@ -13,17 +13,17 @@ function subdivideOnce(positions, indices) {
         const key = edgeKey(i0, i1);
         if (cache.has(key)) return cache.get(key);
 
-        const m = normalize(add(newPositions[i0], newPositions[i1]));
-        const idx = newPositions.length;
-        newPositions.push(m);
-        cache.set(key, idx);
-        return idx;
+        const midpoint = normalize(add(newPositions[i0], newPositions[i1]));
+        const index = newPositions.length;
+        newPositions.push(midpoint);
+        cache.set(key, index);
+        return index;
     }
 
-    for (let t = 0; t < indices.length; t += 3) {
-        const i0 = indices[t + 0];
-        const i1 = indices[t + 1];
-        const i2 = indices[t + 2];
+    for (let triangleIndex = 0; triangleIndex < indices.length; triangleIndex += 3) {
+        const i0 = indices[triangleIndex + 0];
+        const i1 = indices[triangleIndex + 1];
+        const i2 = indices[triangleIndex + 2];
 
         const a = midpointIndex(i0, i1);
         const b = midpointIndex(i1, i2);
@@ -36,23 +36,23 @@ function subdivideOnce(positions, indices) {
 }
 
 function buildSphere(level, basePositions, baseIndices) {
-    let pos = basePositions.slice();
-    let ind = new Uint32Array(baseIndices);
+    let position = basePositions.slice();
+    let indices = new Uint32Array(baseIndices);
 
     for (let k = 0; k < level; k++) {
-        const r = subdivideOnce(pos, ind);
-        pos = r.positions;
-        ind = r.indices;
+        const subdivision = subdivideOnce(position, indices);
+        position = subdivision.positions;
+        indices = subdivision.indices;
     }
-    return { positions: pos, indices: ind };
+    return { positions: position, indices: indices };
 }
 
 window.onload = function () {
     main();
 };
 async function main() {
-    const gpu = navigator.gpu;
-    const adapter = await gpu.requestAdapter();
+    const graphicsProcessingUnit = navigator.gpu;
+    const adapter = await graphicsProcessingUnit.requestAdapter();
     const device = await adapter.requestDevice();
 
     const canvas = document.getElementById("my-canvas");
@@ -72,7 +72,7 @@ async function main() {
         vec3(0.0, (2.0 * M_SQRT2) / 3.0, -1.0 / 3.0),
         vec3(-M_SQRT6 / 3.0, -M_SQRT2 / 3.0, -1.0 / 3.0),
         vec3(M_SQRT6 / 3.0, -M_SQRT2 / 3.0, -1.0 / 3.0),
-    ].map((v) => normalize(v));
+    ].map((vertex) => normalize(vertex));
 
     const baseIndices = new Uint32Array([0, 1, 2, 0, 3, 1, 1, 3, 2, 0, 2, 3]);
 
@@ -102,9 +102,9 @@ async function main() {
         attributes: [{ format: "float32x3", offset: 0, shaderLocation: 0 }],
     };
 
-    const bgColor = vec4(0.3921, 0.5843, 0.9294, 1.0);
+    const backgroundColor = vec4(0.3921, 0.5843, 0.9294, 1.0);
 
-    const Mst = mat4(
+    const depthCorrectionMatrix = mat4(
         1.0,
         0.0,
         0.0,
@@ -124,7 +124,7 @@ async function main() {
     );
 
     let P = perspective(45, canvas.width / canvas.height, 0.1, 100.0);
-    P = mult(Mst, P);
+    P = mult(depthCorrectionMatrix, P);
 
     const M = mat4();
 
@@ -133,23 +133,23 @@ async function main() {
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
 
-    const wgslFile = document.getElementById("wgsl").src;
-    const wgslCode = await fetch(wgslFile, { cache: "reload" }).then((r) =>
-        r.text(),
+    const shaderFile = document.getElementById("wgsl").src;
+    const shaderCode = await fetch(shaderFile, { cache: "reload" }).then((response) =>
+        response.text(),
     );
-    const wgsl = device.createShaderModule({ code: wgslCode });
+    const shaderModule = device.createShaderModule({ code: shaderCode });
 
-    const msaaCount = 4;
+    const multisampleCount = 4;
 
     const pipeline = device.createRenderPipeline({
         layout: "auto",
         vertex: {
-            module: wgsl,
+            module: shaderModule,
             entryPoint: "main_vs",
             buffers: [positionBufferLayout],
         },
         fragment: {
-            module: wgsl,
+            module: shaderModule,
             entryPoint: "main_fs",
             targets: [{ format: canvasFormat }],
         },
@@ -158,7 +158,7 @@ async function main() {
             frontFace: "ccw",
             cullMode: "back",
         },
-        multisample: { count: msaaCount },
+        multisample: { count: multisampleCount },
         depthStencil: {
             format: "depth24plus",
             depthWriteEnabled: true,
@@ -171,17 +171,17 @@ async function main() {
         entries: [{ binding: 0, resource: { buffer: uniformBuffer } }],
     });
 
-    const msaaTexture = device.createTexture({
+    const multisampleTexture = device.createTexture({
         size: { width: canvas.width, height: canvas.height },
         format: canvasFormat,
-        sampleCount: msaaCount,
+        sampleCount: multisampleCount,
         usage: GPUTextureUsage.RENDER_ATTACHMENT,
     });
 
     const depthTexture = device.createTexture({
         size: { width: canvas.width, height: canvas.height },
         format: "depth24plus",
-        sampleCount: msaaCount,
+        sampleCount: multisampleCount,
         usage: GPUTextureUsage.RENDER_ATTACHMENT,
     });
 
@@ -198,43 +198,43 @@ async function main() {
     }
 
     let shouldAnimate = false;
-    const animBtn = document.getElementById("toggle-animate");
+    const animateButton = document.getElementById("toggle-animate");
 
     const orbit = {
-        r: 4.0,
+        orbitRadius: 4.0,
         y: 1.0,
         angle: 0.0,
         speed: 0.9,
-        lastT: performance.now(),
+        lastTime: performance.now(),
     };
 
     function writeMVP() {
         const eye = vec3(
-            orbit.r * Math.sin(orbit.angle),
+            orbit.orbitRadius * Math.sin(orbit.angle),
             orbit.y,
-            orbit.r * Math.cos(orbit.angle),
+            orbit.orbitRadius * Math.cos(orbit.angle),
         );
         const V = lookAt(eye, vec3(0, 0, 0), vec3(0, 1, 0));
-        const mvp = mult(P, mult(V, M));
-        device.queue.writeBuffer(uniformBuffer, 0, flatten(mvp));
+        const modelViewProjection = mult(P, mult(V, M));
+        device.queue.writeBuffer(uniformBuffer, 0, flatten(modelViewProjection));
     }
 
     function render() {
         writeMVP();
 
-        const encoder = device.createCommandEncoder();
-        const pass = encoder.beginRenderPass({
+        const commandEncoder = device.createCommandEncoder();
+        const renderPass = commandEncoder.beginRenderPass({
             colorAttachments: [
                 {
-                    view: msaaTexture.createView(),
+                    view: multisampleTexture.createView(),
                     resolveTarget: context.getCurrentTexture().createView(),
                     loadOp: "clear",
                     storeOp: "store",
                     clearValue: {
-                        r: bgColor[0],
-                        g: bgColor[1],
-                        b: bgColor[2],
-                        a: bgColor[3],
+                        r: backgroundColor[0],
+                        g: backgroundColor[1],
+                        b: backgroundColor[2],
+                        a: backgroundColor[3],
                     },
                 },
             ],
@@ -246,20 +246,20 @@ async function main() {
             },
         });
 
-        pass.setPipeline(pipeline);
-        pass.setBindGroup(0, bindGroup);
-        pass.setVertexBuffer(0, positionBuffer);
-        pass.setIndexBuffer(indexBuffer, "uint32");
-        pass.drawIndexed(indices.length);
-        pass.end();
+        renderPass.setPipeline(pipeline);
+        renderPass.setBindGroup(0, bindGroup);
+        renderPass.setVertexBuffer(0, positionBuffer);
+        renderPass.setIndexBuffer(indexBuffer, "uint32");
+        renderPass.drawIndexed(indices.length);
+        renderPass.end();
 
-        device.queue.submit([encoder.finish()]);
+        device.queue.submit([commandEncoder.finish()]);
     }
 
-    function animate(t) {
-        const dt = (t - orbit.lastT) / 1000.0;
-        orbit.lastT = t;
-        orbit.angle += orbit.speed * dt;
+    function animate(timestamp) {
+        const deltaTime = (timestamp - orbit.lastTime) / 1000.0;
+        orbit.lastTime = timestamp;
+        orbit.angle += orbit.speed * deltaTime;
 
         render();
 
@@ -284,10 +284,10 @@ async function main() {
         }
     };
 
-    animBtn.onclick = () => {
+    animateButton.onclick = () => {
         shouldAnimate = !shouldAnimate;
-        animBtn.textContent = shouldAnimate ? "Animate: ON" : "Animate: OFF";
-        orbit.lastT = performance.now();
+        animateButton.textContent = shouldAnimate ? "Animate: ON" : "Animate: OFF";
+        orbit.lastTime = performance.now();
         if (shouldAnimate) requestAnimationFrame(animate);
     };
 

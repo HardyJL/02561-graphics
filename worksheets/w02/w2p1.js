@@ -3,8 +3,8 @@ window.onload = function () {
     main();
 };
 async function main() {
-    const gpu = navigator.gpu;
-    const adapter = await gpu.requestAdapter();
+    const graphicsProcessingUnit = navigator.gpu;
+    const adapter = await graphicsProcessingUnit.requestAdapter();
     const device = await adapter.requestDevice();
     const canvas = document.getElementById("my-canvas");
     canvas.addEventListener("click", clickHandler);
@@ -18,7 +18,7 @@ async function main() {
 
     function addPoint(array, point, size) {
         const offset = size / 2;
-        const pointCoords = [
+        const pointCoordinates = [
             vec2(point[0] - offset, point[1] - offset),
             vec2(point[0] + offset, point[1] - offset),
             vec2(point[0] - offset, point[1] + offset),
@@ -26,19 +26,19 @@ async function main() {
             vec2(point[0] + offset, point[1] - offset),
             vec2(point[0] + offset, point[1] + offset),
         ];
-        array.push.apply(array, pointCoords);
+        array.push.apply(array, pointCoordinates);
     }
 
     const pointSize = 20 * (2 / canvas.height);
     const positions = [];
 
-    function clickHandler(ev) {
-        const bounding = ev.target.getBoundingClientRect();
-        const x = (ev.clientX - bounding.left) / bounding.width;
-        const y = (ev.clientY - bounding.top) / bounding.height;
+    function clickHandler(event) {
+        const boundingRectangle = event.target.getBoundingClientRect();
+        const x = (event.clientX - boundingRectangle.left) / boundingRectangle.width;
+        const y = (event.clientY - boundingRectangle.top) / boundingRectangle.height;
 
-        const mousepos = vec2(2 * x - 1, 1 - 2 * y);
-        addPoint(positions, mousepos, pointSize);
+        const mousePosition = vec2(2 * x - 1, 1 - 2 * y);
+        addPoint(positions, mousePosition, pointSize);
         render();
     }
     let positionBuffer = device.createBuffer({
@@ -57,18 +57,18 @@ async function main() {
         ],
     };
 
-    const wgsl = device.createShaderModule({
+    const shaderModule = device.createShaderModule({
         code: document.getElementById("wgsl").text,
     });
     const pipeline = device.createRenderPipeline({
         layout: "auto",
         vertex: {
-            module: wgsl,
+            module: shaderModule,
             entryPoint: "main_vs",
             buffers: [positionBufferLayout],
         },
         fragment: {
-            module: wgsl,
+            module: shaderModule,
             entryPoint: "main_fs",
             targets: [{ format: canvasFormat }],
         },
@@ -82,8 +82,8 @@ async function main() {
         });
         device.queue.writeBuffer(positionBuffer, 0, flatten(positions));
 
-        const encoder = device.createCommandEncoder();
-        const pass = encoder.beginRenderPass({
+        const commandEncoder = device.createCommandEncoder();
+        const renderPass = commandEncoder.beginRenderPass({
             colorAttachments: [
                 {
                     view: context.getCurrentTexture().createView(),
@@ -94,11 +94,11 @@ async function main() {
             ],
         });
 
-        pass.setPipeline(pipeline);
-        pass.setVertexBuffer(0, positionBuffer);
-        pass.draw(positions.length);
-        pass.end();
-        device.queue.submit([encoder.finish()]);
+        renderPass.setPipeline(pipeline);
+        renderPass.setVertexBuffer(0, positionBuffer);
+        renderPass.draw(positions.length);
+        renderPass.end();
+        device.queue.submit([commandEncoder.finish()]);
     }
     render();
 }

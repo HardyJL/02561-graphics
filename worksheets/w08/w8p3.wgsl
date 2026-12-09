@@ -1,5 +1,5 @@
 struct Uniforms {
-    mvp: mat4x4f,
+    modelViewProjection: mat4x4f,
     visibility: f32,
 }
 
@@ -13,35 +13,35 @@ struct VSOut {
     position: vec4f,
 
     @location(0)
-    texCoord: vec2f,
+    textureCoordinates: vec2f,
 }
 
 @vertex
 fn main_vs(
 
-    @location(0)inPos: vec4f,
-    @location(1) texCoord: vec2f,
+    @location(0)inputPosition: vec4f,
+    @location(1) textureCoordinates: vec2f,
 
     @builtin(instance_index) instance: u32
 ) -> VSOut {
-    var vsOut: VSOut;
+    var vertexShaderOutput: VSOut;
 
-    vsOut.position = uniforms.mvp * inPos;
+    vertexShaderOutput.position = uniforms.modelViewProjection * inputPosition;
 
-    vsOut.texCoord = texCoord;
+    vertexShaderOutput.textureCoordinates = textureCoordinates;
 
-    return vsOut;
+    return vertexShaderOutput;
 }
 
 @fragment
 fn main_fs(
 
-    @location(0)texCoords: vec2f
+    @location(0)textureCoordinates: vec2f
 ) -> @location(0) vec4f {
 
-    let texColor = textureSample(ourTexture, ourSampler, texCoords);
+    let textureColor = textureSample(ourTexture, ourSampler, textureCoordinates);
 
-    return texColor * vec4f(
+    return textureColor * vec4f(
         uniforms.visibility,
         uniforms.visibility,
         uniforms.visibility,

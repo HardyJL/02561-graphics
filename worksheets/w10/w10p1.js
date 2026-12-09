@@ -28,8 +28,8 @@ window.onload = function () {
     main();
 };
 async function main() {
-    const gpu = navigator.gpu;
-    const adapter = await gpu.requestAdapter();
+    const graphicsProcessingUnit = navigator.gpu;
+    const adapter = await graphicsProcessingUnit.requestAdapter();
     const device = await adapter.requestDevice();
     const canvas = document.getElementById("my-canvas");
     const context = canvas.getContext("webgpu");
@@ -39,10 +39,10 @@ async function main() {
         format: canvasFormat,
     });
 
-    const objFilename = "../assets/suzanne.obj";
-    const obj = await readOBJFile(objFilename, 1.0, true);
+    const objectFilename = "../assets/suzanne.obj";
+    const objectData = await readOBJFile(objectFilename, 1.0, true);
 
-    const positions = obj.vertices;
+    const positions = objectData.vertices;
     const positionBuffer = device.createBuffer({
         size: sizeof["vec4"] * positions.length,
         usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
@@ -59,7 +59,7 @@ async function main() {
     };
     device.queue.writeBuffer(positionBuffer, 0, flatten(positions));
 
-    const colors = obj.colors;
+    const colors = objectData.colors;
     const colorBuffer = device.createBuffer({
         size: sizeof["vec4"] * colors.length,
         usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
@@ -76,7 +76,7 @@ async function main() {
     };
     device.queue.writeBuffer(colorBuffer, 0, flatten(colors));
 
-    const normals = obj.normals;
+    const normals = objectData.normals;
     const normalBuffer = device.createBuffer({
         size: sizeof["vec4"] * normals.length,
         usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
@@ -93,7 +93,7 @@ async function main() {
     };
     device.queue.writeBuffer(normalBuffer, 0, flatten(normals));
 
-    const indices = obj.indices;
+    const indices = objectData.indices;
     const indexBuffer = device.createBuffer({
         size: sizeof["vec4"] * indices.length,
         usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST,
@@ -105,9 +105,9 @@ async function main() {
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
 
-    const bgcolor = vec4(0.3921, 0.5843, 0.9294, 1.0);
+    const backgroundColor = vec4(0.3921, 0.5843, 0.9294, 1.0);
 
-    const Mst = mat4(
+    const depthCorrectionMatrix = mat4(
         1.0,
         0.0,
         0.0,
@@ -129,20 +129,20 @@ async function main() {
     const M = mult(translate(0, -0.5, 0), scalem(0.8, 0.8, 0.8));
 
     let projection = perspective(45, canvas.width / canvas.height, 0.1, 100);
-    projection = mult(Mst, projection);
+    projection = mult(depthCorrectionMatrix, projection);
 
-    const wgslFile = document.getElementById("wgsl").src;
-    const wgslCode = await fetch(wgslFile, { cache: "reload" }).then((r) =>
-        r.text(),
+    const shaderFile = document.getElementById("wgsl").src;
+    const shaderCode = await fetch(shaderFile, { cache: "reload" }).then((response) =>
+        response.text(),
     );
-    const wgsl = device.createShaderModule({ code: wgslCode });
+    const shaderModule = device.createShaderModule({ code: shaderCode });
 
-    const msaaCount = 4;
+    const multisampleCount = 4;
 
     const pipeline = device.createRenderPipeline({
         layout: "auto",
         vertex: {
-            module: wgsl,
+            module: shaderModule,
             entryPoint: "main_vs",
             buffers: [
                 positionBufferLayout,
@@ -151,7 +151,7 @@ async function main() {
             ],
         },
         fragment: {
-            module: wgsl,
+            module: shaderModule,
             entryPoint: "main_fs",
             targets: [{ format: canvasFormat }],
         },
@@ -160,7 +160,7 @@ async function main() {
             frontFace: "ccw",
             cullMode: "back",
         },
-        multisample: { count: msaaCount },
+        multisample: { count: multisampleCount },
         depthStencil: {
             depthWriteEnabled: true,
             depthCompare: "less",
@@ -168,17 +168,17 @@ async function main() {
         },
     });
 
-    const msaaTexture = device.createTexture({
+    const multisampleTexture = device.createTexture({
         size: { width: canvas.width, height: canvas.height },
         format: canvasFormat,
-        sampleCount: msaaCount,
+        sampleCount: multisampleCount,
         usage: GPUTextureUsage.RENDER_ATTACHMENT,
     });
 
     const depthTexture = device.createTexture({
         size: { width: canvas.width, height: canvas.height },
         format: "depth24plus",
-        sampleCount: msaaCount,
+        sampleCount: multisampleCount,
         usage: GPUTextureUsage.RENDER_ATTACHMENT,
     });
 
@@ -196,8 +196,8 @@ async function main() {
     let thetaY = 0;
     let angularSpeed = 0.5;
 
-    let x0 = 0;
-    let y0 = 0;
+    let lastX = 0;
+    let lastY = 0;
 
     let isDragging = false;
 
@@ -216,8 +216,8 @@ async function main() {
             );
             this.addEventListener("touchmove", roll, false);
             this.addEventListener("touchend", release, false);
-            function roll(e) {
-                touch = e.targetTouches[0];
+            function roll(event) {
+                touch = event.targetTouches[0];
                 canvas.dispatchEvent(
                     new MouseEvent("mousemove", {
                         bubbles: true,
@@ -243,9 +243,9 @@ async function main() {
     });
 
     canvas.addEventListener("mousedown", function (event) {
-        const rect = canvas.getBoundingClientRect();
-        x0 = event.clientX - rect.left;
-        y0 = event.clientY - rect.top;
+        const boundingRectangle = canvas.getBoundingClientRect();
+        lastX = event.clientX - boundingRectangle.left;
+        lastY = event.clientY - boundingRectangle.top;
         isDragging = true;
     });
 
@@ -253,18 +253,18 @@ async function main() {
         if (!isDragging) return;
         event.preventDefault();
 
-        const rect = canvas.getBoundingClientRect();
-        const x = event.clientX - rect.left;
-        const y = event.clientY - rect.top;
+        const boundingRectangle = canvas.getBoundingClientRect();
+        const x = event.clientX - boundingRectangle.left;
+        const y = event.clientY - boundingRectangle.top;
 
-        const dx = x - x0;
-        const dy = y - y0;
+        const deltaX = x - lastX;
+        const deltaY = y - lastY;
 
-        thetaX += dy * angularSpeed;
-        thetaY += dx * angularSpeed;
+        thetaX += deltaY * angularSpeed;
+        thetaY += deltaX * angularSpeed;
 
-        x0 = x;
-        y0 = y;
+        lastX = x;
+        lastY = y;
 
         requestAnimationFrame(render);
     });
@@ -286,8 +286,8 @@ async function main() {
             shininess,
         } = getOptions();
 
-        const r = 4;
-        let eye = vec4(0, 0, r, 1);
+        const orbitRadius = 4;
+        let eye = vec4(0, 0, orbitRadius, 1);
 
         let Rx = rotateX(thetaX);
         let Ry = rotateY(thetaY);
@@ -300,7 +300,7 @@ async function main() {
             vec3(0, 1, 0),
         );
 
-        const mvp = mult(projection, mult(V, M));
+        const modelViewProjection = mult(projection, mult(V, M));
 
         const uniformFloats = new Float32Array([
             ...flatten(vec3(eye[0], eye[1], eye[2])),
@@ -311,21 +311,21 @@ async function main() {
             shininess,
         ]);
         device.queue.writeBuffer(uniformBuffer, 0, uniformFloats);
-        device.queue.writeBuffer(uniformBuffer, 4 * 8, flatten(mvp));
+        device.queue.writeBuffer(uniformBuffer, 4 * 8, flatten(modelViewProjection));
 
-        const encoder = device.createCommandEncoder();
-        const pass = encoder.beginRenderPass({
+        const commandEncoder = device.createCommandEncoder();
+        const renderPass = commandEncoder.beginRenderPass({
             colorAttachments: [
                 {
-                    view: msaaTexture.createView(),
+                    view: multisampleTexture.createView(),
                     resolveTarget: context.getCurrentTexture().createView(),
                     loadOp: "clear",
                     storeOp: "store",
                     clearValue: {
-                        r: bgcolor[0],
-                        g: bgcolor[1],
-                        b: bgcolor[2],
-                        a: bgcolor[3],
+                        r: backgroundColor[0],
+                        g: backgroundColor[1],
+                        b: backgroundColor[2],
+                        a: backgroundColor[3],
                     },
                 },
             ],
@@ -337,16 +337,16 @@ async function main() {
             },
         });
 
-        pass.setPipeline(pipeline);
-        pass.setIndexBuffer(indexBuffer, "uint32");
-        pass.setVertexBuffer(0, positionBuffer);
-        pass.setVertexBuffer(1, colorBuffer);
-        pass.setVertexBuffer(2, normalBuffer);
-        pass.setBindGroup(0, bindGroup);
-        pass.drawIndexed(indices.length);
+        renderPass.setPipeline(pipeline);
+        renderPass.setIndexBuffer(indexBuffer, "uint32");
+        renderPass.setVertexBuffer(0, positionBuffer);
+        renderPass.setVertexBuffer(1, colorBuffer);
+        renderPass.setVertexBuffer(2, normalBuffer);
+        renderPass.setBindGroup(0, bindGroup);
+        renderPass.drawIndexed(indices.length);
 
-        pass.end();
-        device.queue.submit([encoder.finish()]);
+        renderPass.end();
+        device.queue.submit([commandEncoder.finish()]);
     }
 
     setupInputListeners(() => {

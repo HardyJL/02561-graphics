@@ -1,9 +1,9 @@
 struct Uniforms {
-    mvp: array<mat4x4f, 3>,
+    modelViewProjection: array<mat4x4f, 3>,
 };
 
 @group(0) @binding(0)
-var<uniform> U: Uniforms;
+var<uniform> uniforms: Uniforms;
 
 struct VSOut {
     @builtin(position)
@@ -14,20 +14,20 @@ struct VSOut {
 
 @vertex
 fn main_vs(
-  @location(0)inPos: vec3f,
-  @location(1) inColor: vec4f,
+  @location(0)inputPosition: vec3f,
+  @location(1) inputColor: vec4f,
   @builtin(instance_index) instance: u32
 ) -> VSOut {
-    var out: VSOut;
+    var output: VSOut;
 
-    out.position = U.mvp[instance] * vec4f(inPos, 1.0);
+    output.position = uniforms.modelViewProjection[instance] * vec4f(inputPosition, 1.0);
 
-    out.color = inColor;
-    return out;
+    output.color = inputColor;
+    return output;
 }
 
 @fragment
-fn main_fs(@location(0)c: vec4f) -> @location(0) vec4f {
+fn main_fs(@location(0)color: vec4f) -> @location(0) vec4f {
 
-    return c;
+    return color;
 }

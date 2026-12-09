@@ -11,20 +11,20 @@ struct VSOut {
 };
 
 @vertex
-fn main_vs(@location(0)inPos: vec2f, @location(1) inColor: vec3f) -> VSOut {
-    var vsOut: VSOut;
-    let cos_offset = cos(uniforms.offset);
-    let sin_offset = sin(uniforms.offset);
-    let rotatedPos = vec2f(
-        inPos.x * cos_offset - inPos.y * sin_offset,
-        inPos.x * sin_offset + inPos.y * cos_offset
+fn main_vs(@location(0)inputPosition: vec2f, @location(1) inputColor: vec3f) -> VSOut {
+    var vertexShaderOutput: VSOut;
+    let cosineOffset = cos(uniforms.offset);
+    let sineOffset = sin(uniforms.offset);
+    let rotatedPosition = vec2f(
+        inputPosition.x * cosineOffset - inputPosition.y * sineOffset,
+        inputPosition.x * sineOffset + inputPosition.y * cosineOffset
     );
-    vsOut.position = vec4f(rotatedPos, 0.0, 1.0);
-    vsOut.color = inColor;
-    return vsOut;
+    vertexShaderOutput.position = vec4f(rotatedPosition, 0.0, 1.0);
+    vertexShaderOutput.color = inputColor;
+    return vertexShaderOutput;
 }
 
 @fragment
-fn main_fs(@location(0)inColor: vec3f) -> @location(0) vec4f {
-    return vec4f(inColor, 1.0);
+fn main_fs(@location(0)inputColor: vec3f) -> @location(0) vec4f {
+    return vec4f(inputColor, 1.0);
 }

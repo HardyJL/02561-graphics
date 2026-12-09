@@ -3,8 +3,8 @@ window.onload = function () {
     main();
 };
 async function main() {
-    const gpu = navigator.gpu;
-    const adapter = await gpu.requestAdapter();
+    const graphicsProcessingUnit = navigator.gpu;
+    const adapter = await graphicsProcessingUnit.requestAdapter();
     const device = await adapter.requestDevice();
     const canvas = document.getElementById("my-canvas");
     const context = canvas.getContext("webgpu");
@@ -17,12 +17,12 @@ async function main() {
 
     function addPoint(array, point, size) {
         const offset = size / 2;
-        const pointCoords = [
+        const pointCoordinates = [
             vec2(point[0] - offset, point[1] - offset),
             vec2(point[0] + offset, point[1] - offset),
             vec2(point[0] - offset, point[1] + offset),
         ];
-        array.push.apply(array, pointCoords);
+        array.push.apply(array, pointCoordinates);
     }
 
     const pointSize = 20 * (2 / canvas.height);
@@ -47,8 +47,8 @@ async function main() {
         const angle = (2 * Math.PI * i) / points;
         const x = radius * Math.cos(angle);
         const y = radius * Math.sin(angle);
-        const circlePos = vec2(x, y);
-        positions.push(circlePos, center, circlePos);
+        const circlePosition = vec2(x, y);
+        positions.push(circlePosition, center, circlePosition);
         colors.push(white, white, white);
     }
     positions.pop();
@@ -86,22 +86,22 @@ async function main() {
         ],
     };
 
-    const wgslFile = document.getElementById("wgsl").src;
-    const wgslCode = await fetch(wgslFile, { cache: "reload" }).then((r) =>
-        r.text(),
+    const shaderFile = document.getElementById("wgsl").src;
+    const shaderCode = await fetch(shaderFile, { cache: "reload" }).then((response) =>
+        response.text(),
     );
-    const wgsl = device.createShaderModule({
-        code: wgslCode,
+    const shaderModule = device.createShaderModule({
+        code: shaderCode,
     });
     const pipeline = device.createRenderPipeline({
         layout: "auto",
         vertex: {
-            module: wgsl,
+            module: shaderModule,
             entryPoint: "main_vs",
             buffers: [positionBufferLayout, colorBufferLayout],
         },
         fragment: {
-            module: wgsl,
+            module: shaderModule,
             entryPoint: "main_fs",
             targets: [{ format: canvasFormat }],
         },
@@ -132,8 +132,8 @@ async function main() {
         offset += speed;
         device.queue.writeBuffer(uniformBuffer, 0, new Float32Array([offset]));
 
-        const encoder = device.createCommandEncoder();
-        const pass = encoder.beginRenderPass({
+        const commandEncoder = device.createCommandEncoder();
+        const renderPass = commandEncoder.beginRenderPass({
             colorAttachments: [
                 {
                     view: context.getCurrentTexture().createView(),
@@ -144,12 +144,12 @@ async function main() {
             ],
         });
 
-        pass.setPipeline(pipeline);
-        pass.setBindGroup(0, bindGroup);
-        pass.setVertexBuffer(0, positionBuffer);
-        pass.setVertexBuffer(1, colorBuffer);
-        pass.draw(positions.length);
-        pass.end();
-        device.queue.submit([encoder.finish()]);
+        renderPass.setPipeline(pipeline);
+        renderPass.setBindGroup(0, bindGroup);
+        renderPass.setVertexBuffer(0, positionBuffer);
+        renderPass.setVertexBuffer(1, colorBuffer);
+        renderPass.draw(positions.length);
+        renderPass.end();
+        device.queue.submit([commandEncoder.finish()]);
     }
 }

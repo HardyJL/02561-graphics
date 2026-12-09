@@ -4,37 +4,37 @@ struct Uniforms {
     L_a: f32,
     k_d: f32,
     k_s: f32,
-    s: f32,
-    mvp: mat4x4f,
+    shininess: f32,
+    modelViewProjection: mat4x4f,
 };
 
 @group(0) @binding(0) var<uniform> uniforms: Uniforms;
 
 struct VSOut {
     @builtin(position)
-    clipPos: vec4f,
+    clipPosition: vec4f,
   @location(0)
-    pos: vec3f,
+    position: vec3f,
   @location(1)
-    nrm: vec3f,
+    normal: vec3f,
 };
 
 @vertex
-fn main_vs(@location(0)inPos: vec3f) -> VSOut {
-    var out: VSOut;
+fn main_vs(@location(0)inputPosition: vec3f) -> VSOut {
+    var output: VSOut;
 
-    out.clipPos = uniforms.mvp * vec4f(inPos, 1.0);
+    output.clipPosition = uniforms.modelViewProjection * vec4f(inputPosition, 1.0);
 
-    out.pos = inPos;
-    out.nrm = inPos;
+    output.position = inputPosition;
+    output.normal = inputPosition;
 
-    return out;
+    return output;
 }
 
 @fragment
-fn main_fs(in: VSOut) -> @location(0) vec4f {
+fn main_fs(input: VSOut) -> @location(0) vec4f {
 
-    let n = normalize(in.nrm);
+    let n = normalize(input.normal);
 
     let omega_i = vec3f(0.0, 0.0, 1.0);
 
@@ -45,18 +45,18 @@ fn main_fs(in: VSOut) -> @location(0) vec4f {
     let Le = vec3f(1.0) * uniforms.L_e;
     let La = vec3f(1.0) * uniforms.L_a;
 
-    let wo = normalize(uniforms.eye - in.pos);
+    let wo = normalize(uniforms.eye - input.position);
 
     let wr = normalize(2.0 * dot(omega_i, n) * n - omega_i);
 
-    let ndotl = max(dot(n, omega_i), 0.0);
-    let Ld = kd * Le * ndotl;
+    let normalDotLight = max(dot(n, omega_i), 0.0);
+    let Ld = kd * Le * normalDotLight;
 
-    let La_term = ka * La;
+    let ambientTerm = ka * La;
 
-    let Ls = ks * Le * pow(max(dot(wr, wo), 0.0), uniforms.s);
-    let Ls_sel = select(vec3f(0.0), Ls, ndotl > 0.0);
+    let Ls = ks * Le * pow(max(dot(wr, wo), 0.0), uniforms.shininess);
+    let specularSelected = select(vec3f(0.0), Ls, normalDotLight > 0.0);
 
-    let Lo = Ld + La_term + Ls_sel;
+    let Lo = Ld + ambientTerm + specularSelected;
     return vec4f(Lo, 1.0);
 }

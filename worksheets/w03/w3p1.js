@@ -12,11 +12,11 @@ function createGPUBuffer(device, data, usage) {
     return buffer;
 }
 
-async function loadShaderModule(device, scriptId) {
-    const scriptElement = document.getElementById(scriptId);
+async function loadShaderModule(device, scriptIdentifier) {
+    const scriptElement = document.getElementById(scriptIdentifier);
     if (!scriptElement) {
         throw new Error(
-            `Shader script element with id '${scriptId}' not found.`,
+            `Shader script element with id '${scriptIdentifier}' not found.`,
         );
     }
 
@@ -27,13 +27,13 @@ async function loadShaderModule(device, scriptId) {
         );
     }
 
-    const wgslCode = await response.text();
-    return device.createShaderModule({ code: wgslCode });
+    const shaderCode = await response.text();
+    return device.createShaderModule({ code: shaderCode });
 }
 
 async function main() {
-    const gpu = navigator.gpu;
-    const adapter = await gpu.requestAdapter();
+    const graphicsProcessingUnit = navigator.gpu;
+    const adapter = await graphicsProcessingUnit.requestAdapter();
     const device = await adapter.requestDevice();
     const canvas = document.getElementById("my-canvas");
 
@@ -103,8 +103,8 @@ async function main() {
     const cameraUp = vec3(0, 1, 0);
     const viewMatrix = lookAt(cameraEye, cameraTarget, cameraUp);
 
-    const rawProjMatrix = ortho(-1.2, 1.2, -1.2, 1.2, -5, 5);
-    const webGpuDepthCorrection = mat4(
+    const rawProjectionMatrix = ortho(-1.2, 1.2, -1.2, 1.2, -5, 5);
+    const depthCorrectionMatrix = mat4(
         1,
         0,
         0,
@@ -122,13 +122,13 @@ async function main() {
         0,
         1,
     );
-    const projectionMatrix = mult(webGpuDepthCorrection, rawProjMatrix);
+    const projectionMatrix = mult(depthCorrectionMatrix, rawProjectionMatrix);
 
-    const mvpMatrix = mult(projectionMatrix, mult(viewMatrix, modelMatrix));
+    const modelViewProjectionMatrix = mult(projectionMatrix, mult(viewMatrix, modelMatrix));
 
     const uniformBuffer = createGPUBuffer(
         device,
-        flatten(mvpMatrix),
+        flatten(modelViewProjectionMatrix),
         GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     );
 

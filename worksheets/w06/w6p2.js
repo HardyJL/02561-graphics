@@ -1,19 +1,19 @@
 "use strict";
 
-function createCheckerboardTexture(texSize, numRows, numCols) {
-    const texels = new Uint8Array(4 * texSize * texSize);
+function createCheckerboardTexture(textureSize, numberOfRows, numberOfColumns) {
+    const texels = new Uint8Array(4 * textureSize * textureSize);
 
-    for (let i = 0; i < texSize; ++i) {
-        for (let j = 0; j < texSize; ++j) {
-            const patchx = Math.floor(i / (texSize / numRows));
-            const patchy = Math.floor(j / (texSize / numCols));
-            const c = patchx % 2 !== patchy % 2 ? 255 : 0;
+    for (let i = 0; i < textureSize; ++i) {
+        for (let j = 0; j < textureSize; ++j) {
+            const patchX = Math.floor(i / (textureSize / numberOfRows));
+            const patchY = Math.floor(j / (textureSize / numberOfColumns));
+            const colorValue = patchX % 2 !== patchY % 2 ? 255 : 0;
 
-            const idx = 4 * (i * texSize + j);
-            texels[idx + 0] = c;
-            texels[idx + 1] = c;
-            texels[idx + 2] = c;
-            texels[idx + 3] = 255;
+            const index = 4 * (i * textureSize + j);
+            texels[index + 0] = colorValue;
+            texels[index + 1] = colorValue;
+            texels[index + 2] = colorValue;
+            texels[index + 3] = 255;
         }
     }
 
@@ -23,22 +23,22 @@ function createCheckerboardTexture(texSize, numRows, numCols) {
 function getOptions() {
     const mipmapEnabled = document.getElementById("toggle-mipmap").checked;
     const wrappingMode = document.getElementById("texture-wrapping").value;
-    const magFilter = document.getElementById("mag-filter").value;
-    const minFilter = document.getElementById("min-filter").value;
+    const magnificationFilter = document.getElementById("mag-filter").value;
+    const minificationFilter = document.getElementById("min-filter").value;
     const mipmapFilter = document.getElementById("mipmap-filter").value;
 
-    return { mipmapEnabled, wrappingMode, magFilter, minFilter, mipmapFilter };
+    return { mipmapEnabled, wrappingMode, magnificationFilter, minificationFilter, mipmapFilter };
 }
 
-function wireUI(render) {
-    const ids = [
+function wireframeUI(render) {
+    const identifiers = [
         "toggle-mipmap",
         "texture-wrapping",
         "mag-filter",
         "min-filter",
         "mipmap-filter",
     ];
-    for (const id of ids) document.getElementById(id).onchange = render;
+    for (const identifier of identifiers) document.getElementById(identifier).onchange = render;
 }
 
 async function main() {
@@ -60,7 +60,7 @@ async function main() {
 
     const indices = new Uint32Array([0, 1, 2, 0, 2, 3]);
 
-    const texcoords = [
+    const textureCoordinates = [
         vec2(-1.5, 0.0),
         vec2(2.5, 0.0),
         vec2(2.5, 10.0),
@@ -73,11 +73,11 @@ async function main() {
     });
     device.queue.writeBuffer(positionBuffer, 0, flatten(positions));
 
-    const texcoordBuffer = device.createBuffer({
-        size: sizeof["vec2"] * texcoords.length,
+    const textureCoordinateBuffer = device.createBuffer({
+        size: sizeof["vec2"] * textureCoordinates.length,
         usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
     });
-    device.queue.writeBuffer(texcoordBuffer, 0, flatten(texcoords));
+    device.queue.writeBuffer(textureCoordinateBuffer, 0, flatten(textureCoordinates));
 
     const indexBuffer = device.createBuffer({
         size: indices.byteLength,
@@ -85,7 +85,7 @@ async function main() {
     });
     device.queue.writeBuffer(indexBuffer, 0, indices);
 
-    const Mst = mat4(
+    const depthCorrectionMatrix = mat4(
         1.0,
         0.0,
         0.0,
@@ -105,24 +105,24 @@ async function main() {
     );
 
     const projection = mult(
-        Mst,
+        depthCorrectionMatrix,
         perspective(90, canvas.width / canvas.height, 0.1, 100.0),
     );
     const V = mat4();
     const M = mat4();
-    const mvp = mult(projection, mult(V, M));
+    const modelViewProjection = mult(projection, mult(V, M));
 
     const uniformBuffer = device.createBuffer({
         size: 64,
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
-    device.queue.writeBuffer(uniformBuffer, 0, flatten(mvp));
+    device.queue.writeBuffer(uniformBuffer, 0, flatten(modelViewProjection));
 
-    const wgslFile = document.getElementById("wgsl").src;
-    const wgslCode = await fetch(wgslFile, { cache: "reload" }).then((r) =>
-        r.text(),
+    const shaderFile = document.getElementById("wgsl").src;
+    const shaderCode = await fetch(shaderFile, { cache: "reload" }).then((response) =>
+        response.text(),
     );
-    const shaderModule = device.createShaderModule({ code: wgslCode });
+    const shaderModule = device.createShaderModule({ code: shaderCode });
 
     const pipeline = device.createRenderPipeline({
         layout: "auto",
@@ -167,27 +167,27 @@ async function main() {
         usage: GPUTextureUsage.RENDER_ATTACHMENT,
     });
 
-    const texSize = 64;
-    const texels = createCheckerboardTexture(texSize, 8, 8);
-    const fullMipCount = numMipLevels(texSize, texSize);
+    const textureSize = 64;
+    const texels = createCheckerboardTexture(textureSize, 8, 8);
+    const fullMipmapCount = numMipLevels(textureSize, textureSize);
 
     function updateMipmapUI() {
         const enabled = document.getElementById("toggle-mipmap").checked;
         document.getElementById("mipmap-filter").disabled = !enabled;
     }
 
-    const bgcolor = vec4(0.3921, 0.5843, 0.9294, 1.0);
+    const backgroundColor = vec4(0.3921, 0.5843, 0.9294, 1.0);
 
     function render() {
-        const opt = getOptions();
+        const options = getOptions();
         updateMipmapUI();
 
-        const mipLevelCount = opt.mipmapEnabled ? fullMipCount : 1;
+        const mipmapLevelCount = options.mipmapEnabled ? fullMipmapCount : 1;
 
         const texture = device.createTexture({
-            size: [texSize, texSize, 1],
+            size: [textureSize, textureSize, 1],
             format: "rgba8unorm",
-            mipLevelCount,
+            mipLevelCount: mipmapLevelCount,
             usage:
                 GPUTextureUsage.COPY_DST |
                 GPUTextureUsage.TEXTURE_BINDING |
@@ -197,18 +197,18 @@ async function main() {
         device.queue.writeTexture(
             { texture, mipLevel: 0 },
             texels,
-            { bytesPerRow: texSize * 4, rowsPerImage: texSize },
-            { width: texSize, height: texSize, depthOrArrayLayers: 1 },
+            { bytesPerRow: textureSize * 4, rowsPerImage: textureSize },
+            { width: textureSize, height: textureSize, depthOrArrayLayers: 1 },
         );
 
-        if (opt.mipmapEnabled) generateMipmap(device, texture);
+        if (options.mipmapEnabled) generateMipmap(device, texture);
 
         const sampler = device.createSampler({
-            addressModeU: opt.wrappingMode,
-            addressModeV: opt.wrappingMode,
-            magFilter: opt.magFilter,
-            minFilter: opt.minFilter,
-            mipmapFilter: opt.mipmapEnabled ? opt.mipmapFilter : "nearest",
+            addressModeU: options.wrappingMode,
+            addressModeV: options.wrappingMode,
+            magFilter: options.magnificationFilter,
+            minFilter: options.minificationFilter,
+            mipmapFilter: options.mipmapEnabled ? options.mipmapFilter : "nearest",
         });
 
         const bindGroup = device.createBindGroup({
@@ -220,18 +220,18 @@ async function main() {
             ],
         });
 
-        const encoder = device.createCommandEncoder();
-        const pass = encoder.beginRenderPass({
+        const commandEncoder = device.createCommandEncoder();
+        const renderPass = commandEncoder.beginRenderPass({
             colorAttachments: [
                 {
                     view: context.getCurrentTexture().createView(),
                     loadOp: "clear",
                     storeOp: "store",
                     clearValue: {
-                        r: bgcolor[0],
-                        g: bgcolor[1],
-                        b: bgcolor[2],
-                        a: bgcolor[3],
+                        r: backgroundColor[0],
+                        g: backgroundColor[1],
+                        b: backgroundColor[2],
+                        a: backgroundColor[3],
                     },
                 },
             ],
@@ -243,18 +243,18 @@ async function main() {
             },
         });
 
-        pass.setPipeline(pipeline);
-        pass.setBindGroup(0, bindGroup);
-        pass.setVertexBuffer(0, positionBuffer);
-        pass.setVertexBuffer(1, texcoordBuffer);
-        pass.setIndexBuffer(indexBuffer, "uint32");
-        pass.drawIndexed(indices.length);
-        pass.end();
+        renderPass.setPipeline(pipeline);
+        renderPass.setBindGroup(0, bindGroup);
+        renderPass.setVertexBuffer(0, positionBuffer);
+        renderPass.setVertexBuffer(1, textureCoordinateBuffer);
+        renderPass.setIndexBuffer(indexBuffer, "uint32");
+        renderPass.drawIndexed(indices.length);
+        renderPass.end();
 
-        device.queue.submit([encoder.finish()]);
+        device.queue.submit([commandEncoder.finish()]);
     }
 
-    wireUI(render);
+    wireframeUI(render);
     render();
 }
 

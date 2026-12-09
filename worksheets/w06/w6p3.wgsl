@@ -1,5 +1,5 @@
 struct Uniforms {
-    mvp: mat4x4<f32>,
+    modelViewProjection: mat4x4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> uniforms: Uniforms;
@@ -12,18 +12,18 @@ struct VSOut {
     @builtin(position)
     position: vec4<f32>,
   @location(0)
-    n_in: vec3<f32>,
+    inputNormal: vec3<f32>,
 };
 
 @vertex
-fn main_vs(@location(0)inPos: vec3<f32>) -> VSOut {
-    var out: VSOut;
+fn main_vs(@location(0)inputPosition: vec3<f32>) -> VSOut {
+    var output: VSOut;
 
-    out.position = uniforms.mvp * vec4<f32>(inPos, 1.0);
+    output.position = uniforms.modelViewProjection * vec4<f32>(inputPosition, 1.0);
 
-    out.n_in = inPos;
+    output.inputNormal = inputPosition;
 
-    return out;
+    return output;
 }
 
 fn uv_from_normal(n: vec3<f32>) -> vec2<f32> {
@@ -38,20 +38,20 @@ fn uv_from_normal(n: vec3<f32>) -> vec2<f32> {
 }
 
 @fragment
-fn main_fs(@location(0)n_in: vec3<f32>) -> @location(0) vec4<f32> {
+fn main_fs(@location(0)inputNormal: vec3<f32>) -> @location(0) vec4<f32> {
 
-    let n = normalize(n_in);
+    let n = normalize(inputNormal);
 
-    let uv = uv_from_normal(n);
-    let tex = textureSample(myTexture, mySampler, uv).rgb;
+    let textureCoordinates = uv_from_normal(n);
+    let textureColor = textureSample(myTexture, mySampler, textureCoordinates).rgb;
 
     let omega_i = normalize(vec3<f32>(0.2, 0.3, 1.0));
     let L_e = vec3<f32>(1.0);
     let L_a = vec3<f32>(0.12);
 
-    let ndotl = max(dot(n, omega_i), 0.0);
-    let diffuse = tex * L_e * ndotl;
-    let ambient = tex * L_a;
+    let normalDotLight = max(dot(n, omega_i), 0.0);
+    let diffuse = textureColor * L_e * normalDotLight;
+    let ambient = textureColor * L_a;
 
     return vec4<f32>(diffuse + ambient, 1.0);
 }

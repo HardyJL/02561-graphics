@@ -3,8 +3,8 @@ window.onload = function () {
     main();
 };
 async function main() {
-    const gpu = navigator.gpu;
-    const adapter = await gpu.requestAdapter();
+    const graphicsProcessingUnit = navigator.gpu;
+    const adapter = await graphicsProcessingUnit.requestAdapter();
     const device = await adapter.requestDevice();
     const canvas = document.getElementById("my-canvas");
     const context = canvas.getContext("webgpu");
@@ -15,8 +15,8 @@ async function main() {
         format: canvasFormat,
     });
 
-    const encoder = device.createCommandEncoder();
-    const pass = encoder.beginRenderPass({
+    const commandEncoder = device.createCommandEncoder();
+    const renderPass = commandEncoder.beginRenderPass({
         colorAttachments: [
             {
                 view: context.getCurrentTexture().createView(),
@@ -27,6 +27,6 @@ async function main() {
         ],
     });
 
-    pass.end();
-    device.queue.submit([encoder.finish()]);
+    renderPass.end();
+    device.queue.submit([commandEncoder.finish()]);
 }

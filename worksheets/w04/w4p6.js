@@ -8,9 +8,9 @@ function subdivideSphere(positions, indices) {
         const i1 = indices[i * 3 + 1];
         const i2 = indices[i * 3 + 2];
 
-        const c01 = positions.length;
-        const c12 = positions.length + 1;
-        const c20 = positions.length + 2;
+        const midpoint01 = positions.length;
+        const midpoint12 = positions.length + 1;
+        const midpoint20 = positions.length + 2;
 
         positions.push(normalize(add(positions[i0], positions[i1])));
         positions.push(normalize(add(positions[i1], positions[i2])));
@@ -18,16 +18,16 @@ function subdivideSphere(positions, indices) {
 
         newIndices.push(
             i0,
-            c01,
-            c20,
-            c20,
-            c01,
-            c12,
-            c12,
-            c01,
+            midpoint01,
+            midpoint20,
+            midpoint20,
+            midpoint01,
+            midpoint12,
+            midpoint12,
+            midpoint01,
             i1,
-            c20,
-            c12,
+            midpoint20,
+            midpoint12,
             i2,
         );
     }
@@ -42,22 +42,22 @@ function subdivideIndices(indices) {
         const i1 = indices[i * 3 + 1];
         const i2 = indices[i * 3 + 2];
 
-        const c01 = triangles + i * 3 + 0;
-        const c12 = triangles + i * 3 + 1;
-        const c20 = triangles + i * 3 + 2;
+        const midpoint01 = triangles + i * 3 + 0;
+        const midpoint12 = triangles + i * 3 + 1;
+        const midpoint20 = triangles + i * 3 + 2;
 
         newIndices.push(
             i0,
-            c01,
-            c20,
-            c20,
-            c01,
-            c12,
-            c12,
-            c01,
+            midpoint01,
+            midpoint20,
+            midpoint20,
+            midpoint01,
+            midpoint12,
+            midpoint12,
+            midpoint01,
             i1,
-            c20,
-            c12,
+            midpoint20,
+            midpoint12,
             i2,
         );
     }
@@ -80,9 +80,9 @@ window.onload = function () {
     main();
 };
 async function main() {
-    const gpu = navigator.gpu;
+    const graphicsProcessingUnit = navigator.gpu;
 
-    const adapter = await gpu.requestAdapter();
+    const adapter = await graphicsProcessingUnit.requestAdapter();
     const device = await adapter.requestDevice();
 
     const canvas = document.getElementById("my-canvas");
@@ -172,7 +172,7 @@ async function main() {
     let shouldAnimate = false;
     let lastTime = performance.now();
     let angle = 0;
-    const r = 4;
+    const orbitRadius = 4;
 
     document.getElementById("toggle-animate").onclick = () => {
         shouldAnimate = !shouldAnimate;
@@ -204,7 +204,7 @@ async function main() {
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
 
-    const Mst = mat4(
+    const depthCorrectionMatrix = mat4(
         1.0,
         0.0,
         0.0,
@@ -226,27 +226,27 @@ async function main() {
     const M = translate(0, 0, 0);
 
     let projection = perspective(45, canvas.width / canvas.height, 0.1, 100);
-    projection = mult(Mst, projection);
+    projection = mult(depthCorrectionMatrix, projection);
 
-    const bgColor = vec4(0.3921, 0.5843, 0.9294, 1.0);
+    const backgroundColor = vec4(0.3921, 0.5843, 0.9294, 1.0);
 
-    const wgslFile = document.getElementById("wgsl").src;
-    const wgslCode = await fetch(wgslFile, { cache: "reload" }).then((r) =>
-        r.text(),
+    const shaderFile = document.getElementById("wgsl").src;
+    const shaderCode = await fetch(shaderFile, { cache: "reload" }).then((response) =>
+        response.text(),
     );
-    const wgsl = device.createShaderModule({ code: wgslCode });
+    const shaderModule = device.createShaderModule({ code: shaderCode });
 
-    const msaaCount = 4;
+    const multisampleCount = 4;
 
     const pipeline = device.createRenderPipeline({
         layout: "auto",
         vertex: {
-            module: wgsl,
+            module: shaderModule,
             entryPoint: "main_vs",
             buffers: [positionBufferLayout],
         },
         fragment: {
-            module: wgsl,
+            module: shaderModule,
             entryPoint: "main_fs",
             targets: [{ format: canvasFormat }],
         },
@@ -255,7 +255,7 @@ async function main() {
             frontFace: "ccw",
             cullMode: "back",
         },
-        multisample: { count: msaaCount },
+        multisample: { count: multisampleCount },
         depthStencil: {
             depthWriteEnabled: true,
             depthCompare: "less",
@@ -263,17 +263,17 @@ async function main() {
         },
     });
 
-    const msaaTexture = device.createTexture({
+    const multisampleTexture = device.createTexture({
         size: { width: canvas.width, height: canvas.height },
         format: canvasFormat,
-        sampleCount: msaaCount,
+        sampleCount: multisampleCount,
         usage: GPUTextureUsage.RENDER_ATTACHMENT,
     });
 
     const depthTexture = device.createTexture({
         size: { width: canvas.width, height: canvas.height },
         format: "depth24plus",
-        sampleCount: msaaCount,
+        sampleCount: multisampleCount,
         usage: GPUTextureUsage.RENDER_ATTACHMENT,
     });
 
@@ -283,11 +283,11 @@ async function main() {
     });
 
     function render() {
-        const eye = vec3(r * Math.sin(angle), 0, r * Math.cos(angle));
+        const eye = vec3(orbitRadius * Math.sin(angle), 0, orbitRadius * Math.cos(angle));
 
         const V = lookAt(eye, vec3(0, 0, 0), vec3(0, 1, 0));
 
-        const mvp = mult(projection, mult(V, M));
+        const modelViewProjection = mult(projection, mult(V, M));
 
         const uniformFloats = new Float32Array([
             ...flatten(eye),
@@ -299,23 +299,23 @@ async function main() {
         ]);
 
         device.queue.writeBuffer(uniformBuffer, 0, uniformFloats);
-        device.queue.writeBuffer(uniformBuffer, 4 * 8, flatten(mvp));
+        device.queue.writeBuffer(uniformBuffer, 4 * 8, flatten(modelViewProjection));
         device.queue.writeBuffer(positionBuffer, 0, flatten(positions));
         device.queue.writeBuffer(indexBuffer, 0, indices);
 
-        const encoder = device.createCommandEncoder();
-        const pass = encoder.beginRenderPass({
+        const commandEncoder = device.createCommandEncoder();
+        const renderPass = commandEncoder.beginRenderPass({
             colorAttachments: [
                 {
-                    view: msaaTexture.createView(),
+                    view: multisampleTexture.createView(),
                     resolveTarget: context.getCurrentTexture().createView(),
                     loadOp: "clear",
                     storeOp: "store",
                     clearValue: {
-                        r: bgColor[0],
-                        g: bgColor[1],
-                        b: bgColor[2],
-                        a: bgColor[3],
+                        r: backgroundColor[0],
+                        g: backgroundColor[1],
+                        b: backgroundColor[2],
+                        a: backgroundColor[3],
                     },
                 },
             ],
@@ -327,19 +327,19 @@ async function main() {
             },
         });
 
-        pass.setPipeline(pipeline);
-        pass.setBindGroup(0, bindGroup);
-        pass.setVertexBuffer(0, positionBuffer);
-        pass.setIndexBuffer(indexBuffer, "uint32");
-        pass.drawIndexed(indices.length);
-        pass.end();
+        renderPass.setPipeline(pipeline);
+        renderPass.setBindGroup(0, bindGroup);
+        renderPass.setVertexBuffer(0, positionBuffer);
+        renderPass.setIndexBuffer(indexBuffer, "uint32");
+        renderPass.drawIndexed(indices.length);
+        renderPass.end();
 
-        device.queue.submit([encoder.finish()]);
+        device.queue.submit([commandEncoder.finish()]);
     }
 
-    function animate(t) {
-        angle += (t - lastTime) * 0.0025;
-        lastTime = t;
+    function animate(timestamp) {
+        angle += (timestamp - lastTime) * 0.0025;
+        lastTime = timestamp;
 
         render();
         if (shouldAnimate) requestAnimationFrame(animate);

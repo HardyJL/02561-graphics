@@ -1,14 +1,14 @@
 struct Uniforms {
-    mvp: mat4x4f,
+    modelViewProjection: mat4x4f,
     model: mat4x4f,
     eye: vec3f,
     visibility: f32,
-    light_pos: vec3f,
+    lightPosition: vec3f,
     L_e: f32,
     L_a: f32,
     k_d: f32,
     k_s: f32,
-    s: f32,
+    shininess: f32,
 }
 
 @group(0) @binding(0)
@@ -24,28 +24,28 @@ struct VSOutGround {
     @builtin(position)
     position: vec4f,
     @location(0)
-    texCoord: vec2f,
+    textureCoordinates: vec2f,
 }
 
 @vertex
 fn main_vs_ground(
-    @location(0)inPos: vec4f,
-    @location(3) texCoord: vec2f,
+    @location(0)inputPosition: vec4f,
+    @location(3) textureCoordinates: vec2f,
     @builtin(instance_index) instance: u32
 ) -> VSOutGround {
-    var vsOut: VSOutGround;
+    var vertexShaderOutput: VSOutGround;
 
-    vsOut.position = uniforms.mvp * inPos;
+    vertexShaderOutput.position = uniforms.modelViewProjection * inputPosition;
 
-    vsOut.texCoord = texCoord;
+    vertexShaderOutput.textureCoordinates = textureCoordinates;
 
-    return vsOut;
+    return vertexShaderOutput;
 }
 
 @fragment
-fn main_fs_ground(@location(0)texCoords: vec2f) -> @location(0) vec4f {
+fn main_fs_ground(@location(0)textureCoordinates: vec2f) -> @location(0) vec4f {
 
-    return textureSample(ourTexture, ourSampler, texCoords)
+    return textureSample(ourTexture, ourSampler, textureCoordinates)
          * vec4f(uniforms.visibility, uniforms.visibility, uniforms.visibility, 1.0);
 }
 
@@ -53,7 +53,7 @@ struct VSOut {
     @builtin(position)
     position: vec4f,
     @location(0)
-    inPos: vec4f,
+    inputPosition: vec4f,
     @location(1)
     color: vec4f,
     @location(2)
@@ -62,25 +62,25 @@ struct VSOut {
 
 @vertex
 fn main_vs_teapot(
-    @location(0)inPos: vec4f,
+    @location(0)inputPosition: vec4f,
     @location(1) color: vec4f,
     @location(2) normal: vec4f,
     @builtin(instance_index) instance: u32
 ) -> VSOut {
-    var vsOut: VSOut;
+    var vertexShaderOutput: VSOut;
 
-    vsOut.position = uniforms.mvp * inPos;
+    vertexShaderOutput.position = uniforms.modelViewProjection * inputPosition;
 
-    vsOut.inPos = inPos;
-    vsOut.color = color;
-    vsOut.normal = normal;
+    vertexShaderOutput.inputPosition = inputPosition;
+    vertexShaderOutput.color = color;
+    vertexShaderOutput.normal = normal;
 
-    return vsOut;
+    return vertexShaderOutput;
 }
 
 @fragment
 fn main_fs_teapot(
-    @location(0)inPos: vec4f,
+    @location(0)inputPosition: vec4f,
     @location(1) color: vec4f,
     @location(2) normal: vec4f
 ) -> @location(0) vec4f {
@@ -91,18 +91,18 @@ fn main_fs_teapot(
     let k_a = k_d;
     let k_s = vec3f(1, 1, 1) * uniforms.k_s;
 
-    let l_e = -normalize(uniforms.light_pos - (uniforms.model * inPos).xyz);
+    let l_e = -normalize(uniforms.lightPosition - (uniforms.model * inputPosition).xyz);
     let omega_i = -l_e;
 
     let L_e = vec3f(1, 1, 1) * uniforms.L_e;
     let L_i = L_e;
     let L_a = vec3f(1, 1, 1) * uniforms.L_a;
 
-    let w_o = normalize(uniforms.eye - inPos.xyz);
+    let w_o = normalize(uniforms.eye - inputPosition.xyz);
 
     let w_r = 2 * dot(omega_i, n) * n - omega_i;
 
-    let L_P_rs = k_s * L_i * pow(max(dot(w_r, w_o), 0.0), uniforms.s);
+    let L_P_rs = k_s * L_i * pow(max(dot(w_r, w_o), 0.0), uniforms.shininess);
 
     let L_rd = k_d * L_e * max(dot(n, omega_i), 0.0);
 

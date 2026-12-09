@@ -28,8 +28,8 @@ window.onload = function () {
     main();
 };
 async function main() {
-    const gpu = navigator.gpu;
-    const adapter = await gpu.requestAdapter();
+    const graphicsProcessingUnit = navigator.gpu;
+    const adapter = await graphicsProcessingUnit.requestAdapter();
     const device = await adapter.requestDevice();
     const canvas = document.getElementById("my-canvas");
     const context = canvas.getContext("webgpu");
@@ -51,18 +51,18 @@ async function main() {
         ],
     };
 
-    const objFileName = new URL("../assets/teapot.obj", document.baseURI).href;
-    const obj = await readOBJFile(objFileName, 1, true);
-    if (!obj) throw new Error(`Could not load teapot mesh from ${objFileName}`);
+    const objectFileName = new URL("../assets/teapot.obj", document.baseURI).href;
+    const objectData = await readOBJFile(objectFileName, 1, true);
+    if (!objectData) throw new Error(`Could not load teapot mesh from ${objectFileName}`);
 
-    const teapotPositions = obj.vertices;
+    const teapotPositions = objectData.vertices;
     const teapotPositionBuffer = device.createBuffer({
         size: sizeof["vec4"] * teapotPositions.length,
         usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
     });
     device.queue.writeBuffer(teapotPositionBuffer, 0, flatten(teapotPositions));
 
-    const teapotColors = obj.colors;
+    const teapotColors = objectData.colors;
     const teapotColorBuffer = device.createBuffer({
         size: sizeof["vec4"] * teapotColors.length,
         usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
@@ -79,7 +79,7 @@ async function main() {
     };
     device.queue.writeBuffer(teapotColorBuffer, 0, flatten(teapotColors));
 
-    const teapotNormals = obj.normals;
+    const teapotNormals = objectData.normals;
     const teapotNormalBuffer = device.createBuffer({
         size: sizeof["vec4"] * teapotNormals.length,
         usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
@@ -96,7 +96,7 @@ async function main() {
     };
     device.queue.writeBuffer(teapotNormalBuffer, 0, flatten(teapotNormals));
 
-    const teapotIndices = obj.indices;
+    const teapotIndices = objectData.indices;
     const teapotIndexBuffer = device.createBuffer({
         size: sizeof["vec4"] * teapotIndices.length,
         usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST,
@@ -150,17 +150,17 @@ async function main() {
         usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST,
     });
 
-    const groundTexCoords = [
+    const groundTextureCoordinates = [
         vec2(0.0, 0.0),
         vec2(1.0, 0.0),
         vec2(1.0, 1.0),
         vec2(0.0, 1.0),
     ];
-    const groundTexCoordBuffer = device.createBuffer({
-        size: sizeof["vec2"] * groundTexCoords.length,
+    const groundTextureCoordinateBuffer = device.createBuffer({
+        size: sizeof["vec2"] * groundTextureCoordinates.length,
         usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
     });
-    const groundTexCoordBufferLayout = {
+    const groundTextureCoordinateBufferLayout = {
         arrayStride: sizeof["vec2"],
         attributes: [
             {
@@ -173,16 +173,16 @@ async function main() {
 
     device.queue.writeBuffer(groundPositionBuffer, 0, flatten(positionsGround));
     device.queue.writeBuffer(groundIndexBuffer, 0, indicesGround);
-    device.queue.writeBuffer(groundTexCoordBuffer, 0, flatten(groundTexCoords));
+    device.queue.writeBuffer(groundTextureCoordinateBuffer, 0, flatten(groundTextureCoordinates));
 
     const fileName = "../textures/xamp23.png";
     const response = await fetch(fileName);
     if (!response.ok) throw new Error("Failed to load texture " + fileName);
     const blob = await response.blob();
-    const img = await createImageBitmap(blob, { colorSpaceConversion: "none" });
+    const image = await createImageBitmap(blob, { colorSpaceConversion: "none" });
 
     const groundTexture = device.createTexture({
-        size: [img.width, img.height, 1],
+        size: [image.width, image.height, 1],
         format: "rgba8unorm",
         usage:
             GPUTextureUsage.COPY_DST |
@@ -190,9 +190,9 @@ async function main() {
             GPUTextureUsage.RENDER_ATTACHMENT,
     });
     device.queue.copyExternalImageToTexture(
-        { source: img, flipY: true },
+        { source: image, flipY: true },
         { texture: groundTexture },
-        { width: img.width, height: img.height },
+        { width: image.width, height: image.height },
     );
 
     groundTexture.sampler = device.createSampler({
@@ -202,14 +202,14 @@ async function main() {
         magFilter: "linear",
     });
 
-    const bgColor = vec4(0.3921, 0.5843, 0.9294, 1.0);
+    const backgroundColor = vec4(0.3921, 0.5843, 0.9294, 1.0);
 
     const groundUniformBuffer = device.createBuffer({
         size: uniformBufferSize,
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
 
-    const Mst = mat4(
+    const depthCorrectionMatrix = mat4(
         1.0,
         0.0,
         0.0,
@@ -231,15 +231,15 @@ async function main() {
     const center = translate(0, 0, 0);
     const M = center;
 
-    const fov = 90;
-    let projection = perspective(fov, canvas.width / canvas.height, 1, 20);
-    projection = mult(Mst, projection);
+    const fieldOfView = 90;
+    let projection = perspective(fieldOfView, canvas.width / canvas.height, 1, 20);
+    projection = mult(depthCorrectionMatrix, projection);
 
     const V = mat4();
 
-    const mvp = mult(projection, mult(V, M));
+    const modelViewProjection = mult(projection, mult(V, M));
 
-    const lightProjection = mult(Mst, perspective(90, 1, 0.1, 10));
+    const lightProjection = mult(depthCorrectionMatrix, perspective(90, 1, 0.1, 10));
     const lightTarget = vec3(0, -1, -3);
 
     const shadowMapSize = 1024;
@@ -257,23 +257,23 @@ async function main() {
         usage: GPUTextureUsage.RENDER_ATTACHMENT,
     });
 
-    const wgslFile = document.getElementById("wgsl").src;
-    const wgslCode = await fetch(wgslFile, { cache: "reload" }).then((r) =>
-        r.text(),
+    const shaderFile = document.getElementById("wgsl").src;
+    const shaderCode = await fetch(shaderFile, { cache: "reload" }).then((response) =>
+        response.text(),
     );
-    const wgsl = device.createShaderModule({ code: wgslCode });
+    const shaderModule = device.createShaderModule({ code: shaderCode });
 
-    const msaaCount = 4;
+    const multisampleCount = 4;
 
     const groundPipeline = device.createRenderPipeline({
         layout: "auto",
         vertex: {
-            module: wgsl,
+            module: shaderModule,
             entryPoint: "main_vs_ground",
-            buffers: [groundPositionBufferLayout, groundTexCoordBufferLayout],
+            buffers: [groundPositionBufferLayout, groundTextureCoordinateBufferLayout],
         },
         fragment: {
-            module: wgsl,
+            module: shaderModule,
             entryPoint: "main_fs_ground",
             targets: [{ format: canvasFormat }],
         },
@@ -282,7 +282,7 @@ async function main() {
             frontFace: "ccw",
             cullMode: "none",
         },
-        multisample: { count: msaaCount },
+        multisample: { count: multisampleCount },
         depthStencil: {
             depthWriteEnabled: true,
             depthCompare: "less",
@@ -293,7 +293,7 @@ async function main() {
     const teapotPipeline = device.createRenderPipeline({
         layout: "auto",
         vertex: {
-            module: wgsl,
+            module: shaderModule,
             entryPoint: "main_vs_teapot",
             buffers: [
                 positionBufferLayout,
@@ -302,7 +302,7 @@ async function main() {
             ],
         },
         fragment: {
-            module: wgsl,
+            module: shaderModule,
             entryPoint: "main_fs_teapot",
             targets: [{ format: canvasFormat }],
         },
@@ -311,7 +311,7 @@ async function main() {
             frontFace: "ccw",
             cullMode: "none",
         },
-        multisample: { count: msaaCount },
+        multisample: { count: multisampleCount },
         depthStencil: {
             depthWriteEnabled: true,
             depthCompare: "less",
@@ -322,12 +322,12 @@ async function main() {
     const groundShadowPipeline = device.createRenderPipeline({
         layout: "auto",
         vertex: {
-            module: wgsl,
+            module: shaderModule,
             entryPoint: "main_vs_shadow",
             buffers: [groundPositionBufferLayout],
         },
         fragment: {
-            module: wgsl,
+            module: shaderModule,
             entryPoint: "main_fs_shadow",
             targets: [{ format: "rgba32float" }],
         },
@@ -346,12 +346,12 @@ async function main() {
     const teapotShadowPipeline = device.createRenderPipeline({
         layout: "auto",
         vertex: {
-            module: wgsl,
+            module: shaderModule,
             entryPoint: "main_vs_shadow",
             buffers: [positionBufferLayout],
         },
         fragment: {
-            module: wgsl,
+            module: shaderModule,
             entryPoint: "main_fs_shadow",
             targets: [{ format: "rgba32float" }],
         },
@@ -367,17 +367,17 @@ async function main() {
         },
     });
 
-    const msaaTexture = device.createTexture({
+    const multisampleTexture = device.createTexture({
         size: { width: canvas.width, height: canvas.height },
         format: canvasFormat,
-        sampleCount: msaaCount,
+        sampleCount: multisampleCount,
         usage: GPUTextureUsage.RENDER_ATTACHMENT,
     });
 
     const depthTexture = device.createTexture({
         size: { width: canvas.width, height: canvas.height },
         format: "depth24plus",
-        sampleCount: msaaCount,
+        sampleCount: multisampleCount,
         usage: GPUTextureUsage.RENDER_ATTACHMENT,
     });
 
@@ -437,7 +437,7 @@ async function main() {
 
     let lightAngle = 90;
     const lightRadius = 2.0;
-    let lightPos = vec3(
+    let lightPosition = vec3(
         lightRadius * Math.sin(lightAngle),
         2,
         -2 + lightRadius * Math.cos(lightAngle),
@@ -445,7 +445,7 @@ async function main() {
 
     function updateLightPosition(timestamp) {
         lightAngle += (timestamp - lastTime) * 0.0025;
-        lightPos = vec3(
+        lightPosition = vec3(
             lightRadius * Math.sin(lightAngle),
             2,
             -2 + lightRadius * Math.cos(lightAngle),
@@ -454,8 +454,8 @@ async function main() {
 
     let teapotY = -1;
     let direction = 1;
-    let mTeapot = mult(translate(0, teapotY, -3), scalem(0.25, 0.25, 0.25));
-    let mvpTeapot = mult(projection, mult(V, mTeapot));
+    let teapotModelMatrix = mult(translate(0, teapotY, -3), scalem(0.25, 0.25, 0.25));
+    let teapotModelViewProjection = mult(projection, mult(V, teapotModelMatrix));
     const eye = vec3(0, 0, 0);
 
     function updateTeatpotPosition(timestamp) {
@@ -469,21 +469,21 @@ async function main() {
             direction = -1;
         }
 
-        mTeapot = mult(translate(0, teapotY, -3), scalem(0.25, 0.25, 0.25));
-        mvpTeapot = mult(projection, mult(V, mTeapot));
+        teapotModelMatrix = mult(translate(0, teapotY, -3), scalem(0.25, 0.25, 0.25));
+        teapotModelViewProjection = mult(projection, mult(V, teapotModelMatrix));
     }
 
     function updateUniforms() {
         const options = getOptions();
 
-        const lightView = lookAt(lightPos, lightTarget, vec3(0, 1, 0));
-        const lightMvp = mult(lightProjection, lightView);
-        const teapotShadowMvp = mult(lightMvp, mTeapot);
+        const lightView = lookAt(lightPosition, lightTarget, vec3(0, 1, 0));
+        const lightModelViewProjection = mult(lightProjection, lightView);
+        const teapotShadowModelViewProjection = mult(lightModelViewProjection, teapotModelMatrix);
 
         const teapotUniforms = new Float32Array([
             ...flatten(eye),
             1.0,
-            ...flatten(lightPos),
+            ...flatten(lightPosition),
             options.emittedRadianceSlider,
             options.ambientRadianceSlider,
             options.diffuseSlider,
@@ -494,7 +494,7 @@ async function main() {
         const groundUniforms = new Float32Array([
             ...flatten(eye),
             1.0,
-            ...flatten(lightPos),
+            ...flatten(lightPosition),
             options.emittedRadianceSlider,
             options.ambientRadianceSlider,
             options.diffuseSlider,
@@ -502,16 +502,16 @@ async function main() {
             options.shininessSlider,
         ]);
 
-        device.queue.writeBuffer(teapotUniformBuffer, 0, flatten(mvpTeapot));
+        device.queue.writeBuffer(teapotUniformBuffer, 0, flatten(teapotModelViewProjection));
         device.queue.writeBuffer(
             teapotUniformBuffer,
             sizeof["mat4"],
-            flatten(mTeapot),
+            flatten(teapotModelMatrix),
         );
         device.queue.writeBuffer(
             teapotUniformBuffer,
             sizeof["mat4"] * 2,
-            flatten(lightMvp),
+            flatten(lightModelViewProjection),
         );
         device.queue.writeBuffer(
             teapotUniformBuffer,
@@ -519,7 +519,7 @@ async function main() {
             teapotUniforms,
         );
 
-        device.queue.writeBuffer(groundUniformBuffer, 0, flatten(mvp));
+        device.queue.writeBuffer(groundUniformBuffer, 0, flatten(modelViewProjection));
         device.queue.writeBuffer(
             groundUniformBuffer,
             sizeof["mat4"],
@@ -528,7 +528,7 @@ async function main() {
         device.queue.writeBuffer(
             groundUniformBuffer,
             sizeof["mat4"] * 2,
-            flatten(lightMvp),
+            flatten(lightModelViewProjection),
         );
         device.queue.writeBuffer(
             groundUniformBuffer,
@@ -539,12 +539,12 @@ async function main() {
         device.queue.writeBuffer(
             groundShadowUniformBuffer,
             0,
-            flatten(lightMvp),
+            flatten(lightModelViewProjection),
         );
         device.queue.writeBuffer(
             teapotShadowUniformBuffer,
             0,
-            flatten(teapotShadowMvp),
+            flatten(teapotShadowModelViewProjection),
         );
     }
 
@@ -566,9 +566,9 @@ async function main() {
     }
 
     function render() {
-        const encoder = device.createCommandEncoder();
+        const commandEncoder = device.createCommandEncoder();
 
-        const shadowPass = encoder.beginRenderPass({
+        const shadowPass = commandEncoder.beginRenderPass({
             colorAttachments: [
                 {
                     view: shadowTexture.createView(),
@@ -599,18 +599,18 @@ async function main() {
 
         shadowPass.end();
 
-        const pass = encoder.beginRenderPass({
+        const renderPass = commandEncoder.beginRenderPass({
             colorAttachments: [
                 {
-                    view: msaaTexture.createView(),
+                    view: multisampleTexture.createView(),
                     resolveTarget: context.getCurrentTexture().createView(),
                     loadOp: "clear",
                     storeOp: "store",
                     clearValue: {
-                        r: bgColor[0],
-                        g: bgColor[1],
-                        b: bgColor[2],
-                        a: bgColor[3],
+                        r: backgroundColor[0],
+                        g: backgroundColor[1],
+                        b: backgroundColor[2],
+                        a: backgroundColor[3],
                     },
                 },
             ],
@@ -622,23 +622,23 @@ async function main() {
             },
         });
 
-        pass.setPipeline(groundPipeline);
-        pass.setIndexBuffer(groundIndexBuffer, "uint32");
-        pass.setVertexBuffer(0, groundPositionBuffer);
-        pass.setVertexBuffer(1, groundTexCoordBuffer);
-        pass.setBindGroup(0, groundBindGroup);
-        pass.drawIndexed(6);
+        renderPass.setPipeline(groundPipeline);
+        renderPass.setIndexBuffer(groundIndexBuffer, "uint32");
+        renderPass.setVertexBuffer(0, groundPositionBuffer);
+        renderPass.setVertexBuffer(1, groundTextureCoordinateBuffer);
+        renderPass.setBindGroup(0, groundBindGroup);
+        renderPass.drawIndexed(6);
 
-        pass.setPipeline(teapotPipeline);
-        pass.setIndexBuffer(teapotIndexBuffer, "uint32");
-        pass.setVertexBuffer(0, teapotPositionBuffer);
-        pass.setVertexBuffer(1, teapotColorBuffer);
-        pass.setVertexBuffer(2, teapotNormalBuffer);
-        pass.setBindGroup(0, teapotBindGroup);
-        pass.drawIndexed(teapotIndices.length);
+        renderPass.setPipeline(teapotPipeline);
+        renderPass.setIndexBuffer(teapotIndexBuffer, "uint32");
+        renderPass.setVertexBuffer(0, teapotPositionBuffer);
+        renderPass.setVertexBuffer(1, teapotColorBuffer);
+        renderPass.setVertexBuffer(2, teapotNormalBuffer);
+        renderPass.setBindGroup(0, teapotBindGroup);
+        renderPass.drawIndexed(teapotIndices.length);
 
-        pass.end();
-        device.queue.submit([encoder.finish()]);
+        renderPass.end();
+        device.queue.submit([commandEncoder.finish()]);
     }
 
     setupInputListeners(() => {

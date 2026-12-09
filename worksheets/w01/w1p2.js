@@ -3,8 +3,8 @@ window.onload = function () {
     main();
 };
 async function main() {
-    const gpu = navigator.gpu;
-    const adapter = await gpu.requestAdapter();
+    const graphicsProcessingUnit = navigator.gpu;
+    const adapter = await graphicsProcessingUnit.requestAdapter();
     const device = await adapter.requestDevice();
     const canvas = document.getElementById("my-canvas");
     const context = canvas.getContext("webgpu");
@@ -17,7 +17,7 @@ async function main() {
 
     function addPoint(array, point, size) {
         const offset = size / 2;
-        const pointCoords = [
+        const pointCoordinates = [
             vec2(point[0] - offset, point[1] - offset),
             vec2(point[0] + offset, point[1] - offset),
             vec2(point[0] - offset, point[1] + offset),
@@ -25,7 +25,7 @@ async function main() {
             vec2(point[0] + offset, point[1] - offset),
             vec2(point[0] + offset, point[1] + offset),
         ];
-        array.push.apply(array, pointCoords);
+        array.push.apply(array, pointCoordinates);
     }
 
     const pointSize = 20 * (2 / canvas.height);
@@ -49,26 +49,26 @@ async function main() {
         ],
     };
 
-    const wgsl = device.createShaderModule({
+    const shaderModule = device.createShaderModule({
         code: document.getElementById("wgsl").text,
     });
     const pipeline = device.createRenderPipeline({
         layout: "auto",
         vertex: {
-            module: wgsl,
+            module: shaderModule,
             entryPoint: "main_vs",
             buffers: [positionBufferLayout],
         },
         fragment: {
-            module: wgsl,
+            module: shaderModule,
             entryPoint: "main_fs",
             targets: [{ format: canvasFormat }],
         },
         primitive: { topology: "triangle-list" },
     });
 
-    const encoder = device.createCommandEncoder();
-    const pass = encoder.beginRenderPass({
+    const commandEncoder = device.createCommandEncoder();
+    const renderPass = commandEncoder.beginRenderPass({
         colorAttachments: [
             {
                 view: context.getCurrentTexture().createView(),
@@ -79,9 +79,9 @@ async function main() {
         ],
     });
 
-    pass.setPipeline(pipeline);
-    pass.setVertexBuffer(0, positionBuffer);
-    pass.draw(positions.length);
-    pass.end();
-    device.queue.submit([encoder.finish()]);
+    renderPass.setPipeline(pipeline);
+    renderPass.setVertexBuffer(0, positionBuffer);
+    renderPass.draw(positions.length);
+    renderPass.end();
+    device.queue.submit([commandEncoder.finish()]);
 }

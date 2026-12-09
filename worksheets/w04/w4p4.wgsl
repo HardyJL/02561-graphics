@@ -1,37 +1,37 @@
 struct Uniforms {
-    mvp: mat4x4f,
+    modelViewProjection: mat4x4f,
     eye: vec4f,
-    params: vec4f,
-    shin: vec4f,
+    parameters: vec4f,
+    shininess: vec4f,
 };
 
 @group(0) @binding(0)
-var<uniform> u: Uniforms;
+var<uniform> uniforms: Uniforms;
 
 struct VSOut {
     @builtin(position)
-    pos: vec4f,
+    position: vec4f,
   @location(0)
-    col: vec4f,
+    color: vec4f,
 };
 
 @vertex
-fn main_vs(@location(0)p: vec3f) -> VSOut {
-    var o: VSOut;
+fn main_vs(@location(0)inputPosition: vec3f) -> VSOut {
+    var output: VSOut;
 
-    o.pos = u.mvp * vec4f(p, 1.0);
+    output.position = uniforms.modelViewProjection * vec4f(inputPosition, 1.0);
 
-    let n = normalize(p);
+    let n = normalize(inputPosition);
 
     let omega_i = vec3f(0.0, 0.0, 1.0);
 
-    let w_o = normalize(u.eye.xyz - p);
+    let w_o = normalize(uniforms.eye.xyz - inputPosition);
 
-    let Le = vec3f(1.0) * u.params.x;
-    let La = vec3f(1.0) * u.params.y;
-    let kd = u.params.z;
-    let ks = u.params.w;
-    let s = max(u.shin.x, 1.0);
+    let Le = vec3f(1.0) * uniforms.parameters.x;
+    let La = vec3f(1.0) * uniforms.parameters.y;
+    let kd = uniforms.parameters.z;
+    let ks = uniforms.parameters.w;
+    let shininess = max(uniforms.shininess.x, 1.0);
 
     let diffuseTint = vec3f(0.85, 0.25, 0.20);
     let specularTint = vec3f(1.0, 1.0, 1.0);
@@ -42,21 +42,21 @@ fn main_vs(@location(0)p: vec3f) -> VSOut {
 
     let L_ra = k_a * La;
 
-    let ndotl = max(dot(n, omega_i), 0.0);
-    let L_rd = k_d * Le * ndotl;
+    let normalDotLight = max(dot(n, omega_i), 0.0);
+    let L_rd = k_d * Le * normalDotLight;
 
     var L_rs = vec3f(0.0);
-    if ndotl > 0.0 {
+    if normalDotLight > 0.0 {
         let w_r = reflect(-omega_i, n);
-        let spec = pow(max(dot(w_r, w_o), 0.0), s);
-        L_rs = k_s * Le * spec;
+        let specular = pow(max(dot(w_r, w_o), 0.0), shininess);
+        L_rs = k_s * Le * specular;
     }
 
-    o.col = vec4f(L_ra + L_rd + L_rs, 1.0);
-    return o;
+    output.color = vec4f(L_ra + L_rd + L_rs, 1.0);
+    return output;
 }
 
 @fragment
-fn main_fs(@location(0)c: vec4f) -> @location(0) vec4f {
-    return c;
+fn main_fs(@location(0)color: vec4f) -> @location(0) vec4f {
+    return color;
 }

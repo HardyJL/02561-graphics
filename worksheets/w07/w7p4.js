@@ -7,24 +7,24 @@ function subdivideSphere(positions, indices) {
         const i0 = indices[i * 3 + 0];
         const i1 = indices[i * 3 + 1];
         const i2 = indices[i * 3 + 2];
-        const c01 = positions.length;
-        const c12 = positions.length + 1;
-        const c20 = positions.length + 2;
+        const midpoint01 = positions.length;
+        const midpoint12 = positions.length + 1;
+        const midpoint20 = positions.length + 2;
         positions.push(normalize(add(positions[i0], positions[i1])));
         positions.push(normalize(add(positions[i1], positions[i2])));
         positions.push(normalize(add(positions[i2], positions[i0])));
         newIndices.push(
             i0,
-            c01,
-            c20,
-            c20,
-            c01,
-            c12,
-            c12,
-            c01,
+            midpoint01,
+            midpoint20,
+            midpoint20,
+            midpoint01,
+            midpoint12,
+            midpoint12,
+            midpoint01,
             i1,
-            c20,
-            c12,
+            midpoint20,
+            midpoint12,
             i2,
         );
     }
@@ -38,21 +38,21 @@ function subdivideIndices(indices) {
         const i0 = indices[i * 3 + 0];
         const i1 = indices[i * 3 + 1];
         const i2 = indices[i * 3 + 2];
-        const c01 = triangles + i * 3 + 0;
-        const c12 = triangles + i * 3 + 1;
-        const c20 = triangles + i * 3 + 2;
+        const midpoint01 = triangles + i * 3 + 0;
+        const midpoint12 = triangles + i * 3 + 1;
+        const midpoint20 = triangles + i * 3 + 2;
         newIndices.push(
             i0,
-            c01,
-            c20,
-            c20,
-            c01,
-            c12,
-            c12,
-            c01,
+            midpoint01,
+            midpoint20,
+            midpoint20,
+            midpoint01,
+            midpoint12,
+            midpoint12,
+            midpoint01,
             i1,
-            c20,
-            c12,
+            midpoint20,
+            midpoint12,
             i2,
         );
     }
@@ -82,15 +82,15 @@ function setupInputListeners(render) {
 function getOptions() {
     const mipmapToggle = document.getElementById("toggle-mipmap");
     const wrappingSelect = document.getElementById("texture-wrapping");
-    const magFilterSelect = document.getElementById("mag-filter");
-    const minFilterSelect = document.getElementById("min-filter");
+    const magnificationFilterSelect = document.getElementById("mag-filter");
+    const minificationFilterSelect = document.getElementById("min-filter");
     const mipmapFilterSelect = document.getElementById("mipmap-filter");
 
     return {
         mipmapEnabled: mipmapToggle.checked,
         wrappingMode: wrappingSelect.value,
-        magFilter: magFilterSelect.value,
-        minFilter: minFilterSelect.value,
+        magnificationFilter: magnificationFilterSelect.value,
+        minificationFilter: minificationFilterSelect.value,
         mipmapFilter: mipmapFilterSelect.value,
     };
 }
@@ -99,8 +99,8 @@ window.onload = function () {
     main();
 };
 async function main() {
-    const gpu = navigator.gpu;
-    const adapter = await gpu.requestAdapter();
+    const graphicsProcessingUnit = navigator.gpu;
+    const adapter = await graphicsProcessingUnit.requestAdapter();
     const device = await adapter.requestDevice();
     const canvas = document.getElementById("my-canvas");
     const context = canvas.getContext("webgpu");
@@ -166,7 +166,7 @@ async function main() {
         "../textures/cm_front.png",
     ];
 
-    const imgs = await Promise.all(
+    const images = await Promise.all(
         cubemapFiles.map(async (filename) => {
             const response = await fetch(filename);
             const blob = await response.blob();
@@ -181,7 +181,7 @@ async function main() {
         { colorSpaceConversion: "none" },
     );
 
-    const normalTex = device.createTexture({
+    const normalTexture = device.createTexture({
         dimension: "2d",
         size: [normalMap.width, normalMap.height, 1],
         format: "rgba8unorm",
@@ -193,11 +193,11 @@ async function main() {
 
     device.queue.copyExternalImageToTexture(
         { source: normalMap, flipY: true },
-        { texture: normalTex },
+        { texture: normalTexture },
         { width: normalMap.width, height: normalMap.height },
     );
 
-    normalTex.sampler = device.createSampler({
+    normalTexture.sampler = device.createSampler({
         addressModeU: "repeat",
         addressModeV: "repeat",
         minFilter: "linear",
@@ -205,9 +205,9 @@ async function main() {
         mipmapFilter: "linear",
     });
 
-    const bgColor = vec4(0.0, 0.0, 0.0, 1.0);
+    const backgroundColor = vec4(0.0, 0.0, 0.0, 1.0);
 
-    const Mst = mat4(
+    const depthCorrectionMatrix = mat4(
         1.0,
         0.0,
         0.0,
@@ -230,9 +230,9 @@ async function main() {
     const M = center;
 
     let projection = perspective(120, canvas.width / canvas.height, 0.1, 100);
-    projection = mult(Mst, projection);
+    projection = mult(depthCorrectionMatrix, projection);
 
-    const r = 2;
+    const orbitRadius = 2;
     let angle = 0;
 
     const uniformBuffer = device.createBuffer({
@@ -240,30 +240,30 @@ async function main() {
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
 
-    const uniformBufferBg = device.createBuffer({
+    const backgroundUniformBuffer = device.createBuffer({
         size: sizeof["mat4"] * 2 + 4 * 4,
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
 
-    const wgslFile = document.getElementById("wgsl").src;
-    const wgslCode = await fetch(wgslFile, { cache: "reload" }).then((r) =>
-        r.text(),
+    const shaderFile = document.getElementById("wgsl").src;
+    const shaderCode = await fetch(shaderFile, { cache: "reload" }).then((response) =>
+        response.text(),
     );
-    const wgsl = device.createShaderModule({
-        code: wgslCode,
+    const shaderModule = device.createShaderModule({
+        code: shaderCode,
     });
 
-    const msaaCount = 4;
+    const multisampleCount = 4;
 
     const pipeline = device.createRenderPipeline({
         layout: "auto",
         vertex: {
-            module: wgsl,
+            module: shaderModule,
             entryPoint: "main_vs",
             buffers: [positionBufferLayout],
         },
         fragment: {
-            module: wgsl,
+            module: shaderModule,
             entryPoint: "main_fs",
             targets: [{ format: canvasFormat }],
         },
@@ -272,7 +272,7 @@ async function main() {
             frontFace: "ccw",
             cullMode: "back",
         },
-        multisample: { count: msaaCount },
+        multisample: { count: multisampleCount },
         depthStencil: {
             depthWriteEnabled: true,
             depthCompare: "less",
@@ -280,27 +280,27 @@ async function main() {
         },
     });
 
-    const msaaTexture = device.createTexture({
+    const multisampleTexture = device.createTexture({
         size: { width: canvas.width, height: canvas.height },
         format: canvasFormat,
-        sampleCount: msaaCount,
+        sampleCount: multisampleCount,
         usage: GPUTextureUsage.RENDER_ATTACHMENT,
     });
 
     const depthTexture = device.createTexture({
         size: { width: canvas.width, height: canvas.height },
         format: "depth24plus",
-        sampleCount: msaaCount,
+        sampleCount: multisampleCount,
         usage: GPUTextureUsage.RENDER_ATTACHMENT,
     });
 
-    let cubeTex;
+    let cubeTexture;
     function updateTextureRender() {
         const options = getOptions();
 
-        cubeTex = device.createTexture({
+        cubeTexture = device.createTexture({
             dimension: "2d",
-            size: [imgs[0].width, imgs[0].height, 6],
+            size: [images[0].width, images[0].height, 6],
             format: "rgba8unorm",
             usage:
                 GPUTextureUsage.COPY_DST |
@@ -308,19 +308,19 @@ async function main() {
                 GPUTextureUsage.RENDER_ATTACHMENT,
         });
 
-        imgs.forEach((img, i) => {
+        images.forEach((image, i) => {
             device.queue.copyExternalImageToTexture(
-                { source: img, flipY: true },
-                { texture: cubeTex, origin: [0, 0, i] },
-                { width: img.width, height: img.height },
+                { source: image, flipY: true },
+                { texture: cubeTexture, origin: [0, 0, i] },
+                { width: image.width, height: image.height },
             );
         });
 
-        cubeTex.sampler = device.createSampler({
+        cubeTexture.sampler = device.createSampler({
             addressModeU: options.wrappingMode,
             addressModeV: options.wrappingMode,
-            minFilter: options.minFilter,
-            magFilter: options.magFilter,
+            minFilter: options.minificationFilter,
+            magFilter: options.magnificationFilter,
             mipmapFilter: options.mipmapFilter,
         });
     }
@@ -331,52 +331,52 @@ async function main() {
             layout: pipeline.getBindGroupLayout(0),
             entries: [
                 { binding: 0, resource: { buffer: uniformBuffer } },
-                { binding: 1, resource: cubeTex.sampler },
+                { binding: 1, resource: cubeTexture.sampler },
                 {
                     binding: 2,
-                    resource: cubeTex.createView({ dimension: "cube" }),
+                    resource: cubeTexture.createView({ dimension: "cube" }),
                 },
-                { binding: 3, resource: normalTex.sampler },
-                { binding: 4, resource: normalTex.createView() },
+                { binding: 3, resource: normalTexture.sampler },
+                { binding: 4, resource: normalTexture.createView() },
             ],
         });
 
         const bindGroupBg = device.createBindGroup({
             layout: pipeline.getBindGroupLayout(0),
             entries: [
-                { binding: 0, resource: { buffer: uniformBufferBg } },
-                { binding: 1, resource: cubeTex.sampler },
+                { binding: 0, resource: { buffer: backgroundUniformBuffer } },
+                { binding: 1, resource: cubeTexture.sampler },
                 {
                     binding: 2,
-                    resource: cubeTex.createView({ dimension: "cube" }),
+                    resource: cubeTexture.createView({ dimension: "cube" }),
                 },
-                { binding: 3, resource: normalTex.sampler },
-                { binding: 4, resource: normalTex.createView() },
+                { binding: 3, resource: normalTexture.sampler },
+                { binding: 4, resource: normalTexture.createView() },
             ],
         });
 
-        const eye = vec3(r * Math.sin(angle), 0, r * Math.cos(angle));
+        const eye = vec3(orbitRadius * Math.sin(angle), 0, orbitRadius * Math.cos(angle));
         const V = lookAt(eye, vec3(0, 0, 0), vec3(0, 1, 0));
-        const mvp = mult(projection, mult(V, M));
+        const modelViewProjection = mult(projection, mult(V, M));
 
-        let Vinv = inverse(V);
-        Vinv[0][3] = 0;
-        Vinv[1][3] = 0;
-        Vinv[2][3] = 0;
-        Vinv[3][3] = 0;
+        let inverseView = inverse(V);
+        inverseView[0][3] = 0;
+        inverseView[1][3] = 0;
+        inverseView[2][3] = 0;
+        inverseView[3][3] = 0;
 
-        const mtex = mult(Vinv, inverse(projection));
+        const textureMatrix = mult(inverseView, inverse(projection));
 
-        const bgPositions = [
+        const backgroundPositions = [
             vec3(-1, -1, 0.999),
             vec3(-1, 1, 0.999),
             vec3(1, -1, 0.999),
             vec3(1, 1, 0.999),
         ];
 
-        const bgIndices = new Uint32Array([0, 2, 1, 2, 3, 1]);
+        const backgroundIndices = new Uint32Array([0, 2, 1, 2, 3, 1]);
 
-        device.queue.writeBuffer(uniformBuffer, 0, flatten(mvp));
+        device.queue.writeBuffer(uniformBuffer, 0, flatten(modelViewProjection));
         device.queue.writeBuffer(uniformBuffer, 64, flatten(mat4()));
         device.queue.writeBuffer(uniformBuffer, 128, flatten(eye));
         device.queue.writeBuffer(
@@ -385,34 +385,34 @@ async function main() {
             new Uint32Array([1]),
         );
 
-        device.queue.writeBuffer(uniformBufferBg, 0, flatten(mat4()));
-        device.queue.writeBuffer(uniformBufferBg, 64, flatten(mtex));
-        device.queue.writeBuffer(uniformBufferBg, 128, flatten(eye));
+        device.queue.writeBuffer(backgroundUniformBuffer, 0, flatten(mat4()));
+        device.queue.writeBuffer(backgroundUniformBuffer, 64, flatten(textureMatrix));
+        device.queue.writeBuffer(backgroundUniformBuffer, 128, flatten(eye));
         device.queue.writeBuffer(
-            uniformBufferBg,
+            backgroundUniformBuffer,
             128 + 3 * 4,
             new Uint32Array([0]),
         );
 
-        device.queue.writeBuffer(positionBuffer, 0, flatten(bgPositions));
-        device.queue.writeBuffer(indexBuffer, 0, bgIndices);
+        device.queue.writeBuffer(positionBuffer, 0, flatten(backgroundPositions));
+        device.queue.writeBuffer(indexBuffer, 0, backgroundIndices);
 
         device.queue.writeBuffer(positionBuffer, 4 * 3 * 4, flatten(positions));
         device.queue.writeBuffer(indexBuffer, 4 * 6, indices);
 
-        const encoder = device.createCommandEncoder();
-        const pass = encoder.beginRenderPass({
+        const commandEncoder = device.createCommandEncoder();
+        const renderPass = commandEncoder.beginRenderPass({
             colorAttachments: [
                 {
-                    view: msaaTexture.createView(),
+                    view: multisampleTexture.createView(),
                     resolveTarget: context.getCurrentTexture().createView(),
                     loadOp: "clear",
                     storeOp: "store",
                     clearValue: {
-                        r: bgColor[0],
-                        g: bgColor[1],
-                        b: bgColor[2],
-                        a: bgColor[3],
+                        r: backgroundColor[0],
+                        g: backgroundColor[1],
+                        b: backgroundColor[2],
+                        a: backgroundColor[3],
                     },
                 },
             ],
@@ -424,18 +424,18 @@ async function main() {
             },
         });
 
-        pass.setPipeline(pipeline);
-        pass.setIndexBuffer(indexBuffer, "uint32");
-        pass.setVertexBuffer(0, positionBuffer);
+        renderPass.setPipeline(pipeline);
+        renderPass.setIndexBuffer(indexBuffer, "uint32");
+        renderPass.setVertexBuffer(0, positionBuffer);
 
-        pass.setBindGroup(0, bindGroup);
-        pass.drawIndexed(indices.length, 1, 6, 4);
+        renderPass.setBindGroup(0, bindGroup);
+        renderPass.drawIndexed(indices.length, 1, 6, 4);
 
-        pass.setBindGroup(0, bindGroupBg);
-        pass.drawIndexed(bgIndices.length, 1);
+        renderPass.setBindGroup(0, bindGroupBg);
+        renderPass.drawIndexed(backgroundIndices.length, 1);
 
-        pass.end();
-        device.queue.submit([encoder.finish()]);
+        renderPass.end();
+        device.queue.submit([commandEncoder.finish()]);
     }
 
     let lastTime = performance.now();

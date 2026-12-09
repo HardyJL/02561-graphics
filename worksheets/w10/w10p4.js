@@ -30,8 +30,8 @@ function getCameraMode() {
 }
 
 async function main() {
-    const gpu = navigator.gpu;
-    const adapter = await gpu.requestAdapter();
+    const graphicsProcessingUnit = navigator.gpu;
+    const adapter = await graphicsProcessingUnit.requestAdapter();
     const device = await adapter.requestDevice();
     const canvas = document.getElementById("my-canvas");
     const context = canvas.getContext("webgpu");
@@ -41,10 +41,10 @@ async function main() {
         format: canvasFormat,
     });
 
-    const obj_filename = "../assets/suzanne.obj";
-    const obj = await readOBJFile(obj_filename, 1.0, true);
+    const objectFilename = "../assets/suzanne.obj";
+    const objectData = await readOBJFile(objectFilename, 1.0, true);
 
-    const positions = obj.vertices;
+    const positions = objectData.vertices;
     const positionBuffer = device.createBuffer({
         size: sizeof["vec4"] * positions.length,
         usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
@@ -61,7 +61,7 @@ async function main() {
     };
     device.queue.writeBuffer(positionBuffer, 0, flatten(positions));
 
-    const colors = obj.colors;
+    const colors = objectData.colors;
     const colorBuffer = device.createBuffer({
         size: sizeof["vec4"] * colors.length,
         usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
@@ -78,7 +78,7 @@ async function main() {
     };
     device.queue.writeBuffer(colorBuffer, 0, flatten(colors));
 
-    const normals = obj.normals;
+    const normals = objectData.normals;
     const normalBuffer = device.createBuffer({
         size: sizeof["vec4"] * normals.length,
         usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
@@ -95,21 +95,21 @@ async function main() {
     };
     device.queue.writeBuffer(normalBuffer, 0, flatten(normals));
 
-    const indices = obj.indices;
-    const indicesBuffer = device.createBuffer({
+    const indices = objectData.indices;
+    const indexBuffer = device.createBuffer({
         size: sizeof["vec4"] * indices.length,
         usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST,
     });
-    device.queue.writeBuffer(indicesBuffer, 0, indices);
+    device.queue.writeBuffer(indexBuffer, 0, indices);
 
     const uniformBuffer = device.createBuffer({
         size: 4 * 8 + sizeof["mat4"],
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
 
-    const bgcolor = vec4(0.3921, 0.5843, 0.9294, 1.0);
+    const backgroundColor = vec4(0.3921, 0.5843, 0.9294, 1.0);
 
-    const Mst = mat4(
+    const depthCorrectionMatrix = mat4(
         1.0,
         0.0,
         0.0,
@@ -131,20 +131,20 @@ async function main() {
     const M = mult(translate(0, -0.5, 0), scalem(0.8, 0.8, 0.8));
 
     let projection = perspective(45, canvas.width / canvas.height, 0.1, 100);
-    projection = mult(Mst, projection);
+    projection = mult(depthCorrectionMatrix, projection);
 
-    const wgslfile = document.getElementById("wgsl").src;
-    const wgslcode = await fetch(wgslfile, { cache: "reload" }).then((r) =>
-        r.text(),
+    const shaderFile = document.getElementById("wgsl").src;
+    const shaderCode = await fetch(shaderFile, { cache: "reload" }).then((response) =>
+        response.text(),
     );
-    const wgsl = device.createShaderModule({ code: wgslcode });
+    const shaderModule = device.createShaderModule({ code: shaderCode });
 
-    const msaaCount = 4;
+    const multisampleCount = 4;
 
     const pipeline = device.createRenderPipeline({
         layout: "auto",
         vertex: {
-            module: wgsl,
+            module: shaderModule,
             entryPoint: "main_vs",
             buffers: [
                 positionBufferLayout,
@@ -153,7 +153,7 @@ async function main() {
             ],
         },
         fragment: {
-            module: wgsl,
+            module: shaderModule,
             entryPoint: "main_fs",
             targets: [{ format: canvasFormat }],
         },
@@ -162,7 +162,7 @@ async function main() {
             frontFace: "ccw",
             cullMode: "back",
         },
-        multisample: { count: msaaCount },
+        multisample: { count: multisampleCount },
         depthStencil: {
             depthWriteEnabled: true,
             depthCompare: "less",
@@ -170,17 +170,17 @@ async function main() {
         },
     });
 
-    const msaaTexture = device.createTexture({
+    const multisampleTexture = device.createTexture({
         size: { width: canvas.width, height: canvas.height },
         format: canvasFormat,
-        sampleCount: msaaCount,
+        sampleCount: multisampleCount,
         usage: GPUTextureUsage.RENDER_ATTACHMENT,
     });
 
     const depthTexture = device.createTexture({
         size: { width: canvas.width, height: canvas.height },
         format: "depth24plus",
-        sampleCount: msaaCount,
+        sampleCount: multisampleCount,
         usage: GPUTextureUsage.RENDER_ATTACHMENT,
     });
 
@@ -194,22 +194,22 @@ async function main() {
         ],
     });
 
-    let zEye = 4;
-    let xpan = 0;
-    let ypan = 0;
-    const at = vec3(0, 0, 0);
+    let eyeZ = 4;
+    let panX = 0;
+    let panY = 0;
+    const lookAtTarget = vec3(0, 0, 0);
     const up = vec3(0, 1, 0);
-    const z = subtract(vec3(0, 0, zEye), at);
+    const z = subtract(vec3(0, 0, eyeZ), lookAtTarget);
 
-    let y_last;
-    let x_last;
+    let lastY;
+    let lastX;
     const dollySpeed = 0.01;
     const panSpeed = 0.01;
 
-    let u_last;
-    let q_rot = new Quaternion();
-    q_rot = q_rot.make_rot_vec2vec(vec3(0, 0, 1), normalize(z));
-    let q_inc = new Quaternion();
+    let lastSpherePoint;
+    let rotationQuaternion = new Quaternion();
+    rotationQuaternion = rotationQuaternion.make_rot_vec2vec(vec3(0, 0, 1), normalize(z));
+    let incrementQuaternion = new Quaternion();
 
     let isDragging = false;
     let spin = false;
@@ -230,8 +230,8 @@ async function main() {
             );
             this.addEventListener("touchmove", roll, false);
             this.addEventListener("touchend", release, false);
-            function roll(e) {
-                touch = e.targetTouches[0];
+            function roll(event) {
+                touch = event.targetTouches[0];
                 canvas.dispatchEvent(
                     new MouseEvent("mousemove", {
                         bubbles: true,
@@ -257,45 +257,53 @@ async function main() {
     });
 
     function mapEventCoordsToSphere(event) {
-        const rect = event.target.getBoundingClientRect();
-        const px = (2 * (event.clientX - rect.left)) / canvas.width - 1;
-        const py =
-            (2 * (canvas.height - (event.clientY - rect.top))) / canvas.height -
+        const boundingRectangle = event.target.getBoundingClientRect();
+        const projectedX =
+            (2 * (event.clientX - boundingRectangle.left)) / canvas.width - 1;
+        const projectedY =
+            (2 * (canvas.height - (event.clientY - boundingRectangle.top))) /
+                canvas.height -
             1;
-        return normalize(orthographicHyperbolicMapping(px, py));
+        return normalize(
+            orthographicHyperbolicMapping(projectedX, projectedY),
+        );
     }
 
-    function orthographicHyperbolicMapping(px, py) {
-        const d = Math.sqrt(px * px + py * py);
+    function orthographicHyperbolicMapping(projectedX, projectedY) {
+        const distance = Math.sqrt(
+            projectedX * projectedX + projectedY * projectedY,
+        );
         return vec3(
-            px,
-            py,
-            d < 1 / Math.SQRT2 ? Math.sqrt(1 - d * d) : 1 / (2 * d),
+            projectedX,
+            projectedY,
+            distance < 1 / Math.SQRT2
+                ? Math.sqrt(1 - distance * distance)
+                : 1 / (2 * distance),
         );
     }
 
     canvas.addEventListener("mousedown", function (event) {
         spin = false;
-        q_inc = new Quaternion();
+        incrementQuaternion = new Quaternion();
 
-        const rect = canvas.getBoundingClientRect();
+        const boundingRectangle = canvas.getBoundingClientRect();
         if (
-            event.clientX < rect.left ||
-            event.clientX > rect.right ||
-            event.clientY < rect.top ||
-            event.clientY > rect.bottom
+            event.clientX < boundingRectangle.left ||
+            event.clientX > boundingRectangle.right ||
+            event.clientY < boundingRectangle.top ||
+            event.clientY > boundingRectangle.bottom
         ) {
             return;
         }
 
         const mode = getCameraMode();
         if (mode === "orbit") {
-            u_last = mapEventCoordsToSphere(event);
+            lastSpherePoint = mapEventCoordsToSphere(event);
         } else if (mode === "dolly") {
-            y_last = event.clientY;
+            lastY = event.clientY;
         } else if (mode === "pan") {
-            y_last = event.clientY;
-            x_last = event.clientX;
+            lastY = event.clientY;
+            lastX = event.clientX;
         }
         isDragging = true;
     });
@@ -308,24 +316,24 @@ async function main() {
         const mode = getCameraMode();
 
         if (mode === "orbit") {
-            const v = mapEventCoordsToSphere(event);
-            q_inc.make_rot_vec2vec(v, u_last);
-            q_rot = q_rot.multiply(q_inc);
-            u_last = v;
+            const currentSpherePoint = mapEventCoordsToSphere(event);
+            incrementQuaternion.make_rot_vec2vec(currentSpherePoint, lastSpherePoint);
+            rotationQuaternion = rotationQuaternion.multiply(incrementQuaternion);
+            lastSpherePoint = currentSpherePoint;
         } else if (mode === "dolly") {
-            const dy = event.clientY - y_last;
-            y_last = event.clientY;
-            zEye += dy * dollySpeed;
-            zEye = Math.max(0.1, zEye);
+            const deltaY = event.clientY - lastY;
+            lastY = event.clientY;
+            eyeZ += deltaY * dollySpeed;
+            eyeZ = Math.max(0.1, eyeZ);
         } else if (mode === "pan") {
-            const dx = event.clientX - x_last;
-            const dy = event.clientY - y_last;
+            const deltaX = event.clientX - lastX;
+            const deltaY = event.clientY - lastY;
 
-            x_last = event.clientX;
-            y_last = event.clientY;
+            lastX = event.clientX;
+            lastY = event.clientY;
 
-            xpan -= dx * panSpeed;
-            ypan += dy * panSpeed;
+            panX -= deltaX * panSpeed;
+            panY += deltaY * panSpeed;
         }
     });
 
@@ -336,7 +344,7 @@ async function main() {
             spin = true;
         } else {
             spin = false;
-            q_inc = new Quaternion();
+            incrementQuaternion = new Quaternion();
         }
     });
 
@@ -356,18 +364,24 @@ async function main() {
         } = getOptions();
 
         if (spin) {
-            q_rot = q_rot.multiply(q_inc);
+            rotationQuaternion = rotationQuaternion.multiply(incrementQuaternion);
         }
 
-        const panX = scale(xpan, q_rot.apply(vec3(1, 0, 0)));
-        const panY = scale(ypan, q_rot.apply(vec3(0, 1, 0)));
-        const center = add(at, add(panX, panY));
+        const scaledPanX = scale(
+            panX,
+            rotationQuaternion.apply(vec3(1, 0, 0)),
+        );
+        const scaledPanY = scale(
+            panY,
+            rotationQuaternion.apply(vec3(0, 1, 0)),
+        );
+        const center = add(lookAtTarget, add(scaledPanX, scaledPanY));
 
-        const eye = add(center, q_rot.apply(vec3(0, 0, zEye)));
-        const upRotated = q_rot.apply(up);
+        const eye = add(center, rotationQuaternion.apply(vec3(0, 0, eyeZ)));
+        const upRotated = rotationQuaternion.apply(up);
 
         const V = lookAt(eye, center, upRotated);
-        const mvp = mult(projection, mult(V, M));
+        const modelViewProjection = mult(projection, mult(V, M));
 
         const uniformFloats = new Float32Array([
             ...flatten(eye),
@@ -378,21 +392,21 @@ async function main() {
             shininess,
         ]);
         device.queue.writeBuffer(uniformBuffer, 0, uniformFloats);
-        device.queue.writeBuffer(uniformBuffer, 4 * 8, flatten(mvp));
+        device.queue.writeBuffer(uniformBuffer, 4 * 8, flatten(modelViewProjection));
 
-        const encoder = device.createCommandEncoder();
-        const pass = encoder.beginRenderPass({
+        const commandEncoder = device.createCommandEncoder();
+        const renderPass = commandEncoder.beginRenderPass({
             colorAttachments: [
                 {
-                    view: msaaTexture.createView(),
+                    view: multisampleTexture.createView(),
                     resolveTarget: context.getCurrentTexture().createView(),
                     loadOp: "clear",
                     storeOp: "store",
                     clearValue: {
-                        r: bgcolor[0],
-                        g: bgcolor[1],
-                        b: bgcolor[2],
-                        a: bgcolor[3],
+                        r: backgroundColor[0],
+                        g: backgroundColor[1],
+                        b: backgroundColor[2],
+                        a: backgroundColor[3],
                     },
                 },
             ],
@@ -404,16 +418,16 @@ async function main() {
             },
         });
 
-        pass.setPipeline(pipeline);
-        pass.setIndexBuffer(indicesBuffer, "uint32");
-        pass.setVertexBuffer(0, positionBuffer);
-        pass.setVertexBuffer(1, colorBuffer);
-        pass.setVertexBuffer(2, normalBuffer);
-        pass.setBindGroup(0, bindGroup);
-        pass.drawIndexed(indices.length);
+        renderPass.setPipeline(pipeline);
+        renderPass.setIndexBuffer(indexBuffer, "uint32");
+        renderPass.setVertexBuffer(0, positionBuffer);
+        renderPass.setVertexBuffer(1, colorBuffer);
+        renderPass.setVertexBuffer(2, normalBuffer);
+        renderPass.setBindGroup(0, bindGroup);
+        renderPass.drawIndexed(indices.length);
 
-        pass.end();
-        device.queue.submit([encoder.finish()]);
+        renderPass.end();
+        device.queue.submit([commandEncoder.finish()]);
     }
 
     render();

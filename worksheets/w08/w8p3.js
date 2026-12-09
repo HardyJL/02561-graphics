@@ -3,8 +3,8 @@ window.onload = function () {
     main();
 };
 async function main() {
-    const gpu = navigator.gpu;
-    const adapter = await gpu.requestAdapter();
+    const graphicsProcessingUnit = navigator.gpu;
+    const adapter = await graphicsProcessingUnit.requestAdapter();
     const device = await adapter.requestDevice();
     const canvas = document.getElementById("my-canvas");
     const context = canvas.getContext("webgpu");
@@ -60,7 +60,7 @@ async function main() {
         usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST,
     });
 
-    const texCoords = [
+    const textureCoordinates = [
         vec2(0.0, 0.0),
         vec2(1.0, 0.0),
         vec2(1.0, 1.0),
@@ -76,11 +76,11 @@ async function main() {
         vec2(1.0, 1.0),
         vec2(0.0, 1.0),
     ];
-    const texCoordBuffer = device.createBuffer({
-        size: sizeof["vec2"] * texCoords.length,
+    const textureCoordinateBuffer = device.createBuffer({
+        size: sizeof["vec2"] * textureCoordinates.length,
         usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
     });
-    const texCoordBufferLayout = {
+    const textureCoordinateBufferLayout = {
         arrayStride: sizeof["vec2"],
         attributes: [
             {
@@ -93,15 +93,15 @@ async function main() {
 
     device.queue.writeBuffer(positionBuffer, 0, flatten(positions));
     device.queue.writeBuffer(indexBuffer, 0, indices);
-    device.queue.writeBuffer(texCoordBuffer, 0, flatten(texCoords));
+    device.queue.writeBuffer(textureCoordinateBuffer, 0, flatten(textureCoordinates));
 
     const fileName = "../textures/xamp23.png";
     const response = await fetch(fileName);
     const blob = await response.blob();
-    const img = await createImageBitmap(blob, { colorSpaceConversion: "none" });
+    const image = await createImageBitmap(blob, { colorSpaceConversion: "none" });
 
     const textureGround = device.createTexture({
-        size: [img.width, img.height, 1],
+        size: [image.width, image.height, 1],
         format: "rgba8unorm",
         usage:
             GPUTextureUsage.COPY_DST |
@@ -109,9 +109,9 @@ async function main() {
             GPUTextureUsage.RENDER_ATTACHMENT,
     });
     device.queue.copyExternalImageToTexture(
-        { source: img, flipY: true },
+        { source: image, flipY: true },
         { texture: textureGround },
-        { width: img.width, height: img.height },
+        { width: image.width, height: image.height },
     );
 
     textureGround.sampler = device.createSampler({
@@ -139,7 +139,7 @@ async function main() {
         magFilter: "linear",
     });
 
-    const bgColor = vec4(0.3921, 0.5843, 0.9294, 1.0);
+    const backgroundColor = vec4(0.3921, 0.5843, 0.9294, 1.0);
 
     const uniformBuffer = device.createBuffer({
         size: sizeof["mat4"] + 4 * 4,
@@ -151,7 +151,7 @@ async function main() {
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
 
-    const Mst = mat4(
+    const depthCorrectionMatrix = mat4(
         1.0,
         0.0,
         0.0,
@@ -173,39 +173,39 @@ async function main() {
     const center = translate(0, 0, 0);
     const M = center;
 
-    const fov = 90;
-    let projection = perspective(fov, canvas.width / canvas.height, 1, 20);
-    projection = mult(Mst, projection);
+    const fieldOfView = 90;
+    let projection = perspective(fieldOfView, canvas.width / canvas.height, 1, 20);
+    projection = mult(depthCorrectionMatrix, projection);
 
     const V = mat4();
-    const mvp = mult(projection, mult(V, M));
+    const modelViewProjection = mult(projection, mult(V, M));
 
-    device.queue.writeBuffer(uniformBuffer, 0, flatten(mvp));
+    device.queue.writeBuffer(uniformBuffer, 0, flatten(modelViewProjection));
     device.queue.writeBuffer(
         uniformBuffer,
         sizeof["mat4"],
         new Float32Array([1.0]),
     );
 
-    const wgslFile = document.getElementById("wgsl").src;
-    const wgslCode = await fetch(wgslFile, { cache: "reload" }).then((r) =>
-        r.text(),
+    const shaderFile = document.getElementById("wgsl").src;
+    const shaderCode = await fetch(shaderFile, { cache: "reload" }).then((response) =>
+        response.text(),
     );
-    const wgsl = device.createShaderModule({
-        code: wgslCode,
+    const shaderModule = device.createShaderModule({
+        code: shaderCode,
     });
 
-    const msaaCount = 4;
+    const multisampleCount = 4;
 
     const pipeline = device.createRenderPipeline({
         layout: "auto",
         vertex: {
-            module: wgsl,
+            module: shaderModule,
             entryPoint: "main_vs",
-            buffers: [positionBufferLayout, texCoordBufferLayout],
+            buffers: [positionBufferLayout, textureCoordinateBufferLayout],
         },
         fragment: {
-            module: wgsl,
+            module: shaderModule,
             entryPoint: "main_fs",
             targets: [{ format: canvasFormat }],
         },
@@ -214,7 +214,7 @@ async function main() {
             frontFace: "ccw",
             cullMode: "none",
         },
-        multisample: { count: msaaCount },
+        multisample: { count: multisampleCount },
         depthStencil: {
             depthWriteEnabled: true,
             depthCompare: "less",
@@ -225,12 +225,12 @@ async function main() {
     const pipelineShadows = device.createRenderPipeline({
         layout: "auto",
         vertex: {
-            module: wgsl,
+            module: shaderModule,
             entryPoint: "main_vs",
-            buffers: [positionBufferLayout, texCoordBufferLayout],
+            buffers: [positionBufferLayout, textureCoordinateBufferLayout],
         },
         fragment: {
-            module: wgsl,
+            module: shaderModule,
             entryPoint: "main_fs",
             targets: [{ format: canvasFormat }],
         },
@@ -239,7 +239,7 @@ async function main() {
             frontFace: "ccw",
             cullMode: "none",
         },
-        multisample: { count: msaaCount },
+        multisample: { count: multisampleCount },
         depthStencil: {
             depthWriteEnabled: true,
             depthCompare: "greater",
@@ -247,17 +247,17 @@ async function main() {
         },
     });
 
-    const msaaTexture = device.createTexture({
+    const multisampleTexture = device.createTexture({
         size: { width: canvas.width, height: canvas.height },
         format: canvasFormat,
-        sampleCount: msaaCount,
+        sampleCount: multisampleCount,
         usage: GPUTextureUsage.RENDER_ATTACHMENT,
     });
 
     const depthTexture = device.createTexture({
         size: { width: canvas.width, height: canvas.height },
         format: "depth24plus",
-        sampleCount: msaaCount,
+        sampleCount: multisampleCount,
         usage: GPUTextureUsage.RENDER_ATTACHMENT,
     });
 
@@ -301,14 +301,14 @@ async function main() {
 
     function render() {
         const epsilon = 0.0001;
-        const r = 2.0;
-        const l = vec3(r * Math.sin(angle), 2, -2 + r * Math.cos(angle));
+        const orbitRadius = 2.0;
+        const l = vec3(orbitRadius * Math.sin(angle), 2, -2 + orbitRadius * Math.cos(angle));
         const n = vec3(0, 1, 0);
         const d = 1.0 + epsilon;
 
         const a = d + dot(n, l);
 
-        const Mshadow = mat4(
+        const shadowModelMatrix = mat4(
             a - l[0] * n[0],
             -l[0] * n[1],
             -l[0] * n[2],
@@ -327,28 +327,28 @@ async function main() {
             a - d,
         );
 
-        const mvpShadow = mult(projection, mult(V, Mshadow));
+        const shadowModelViewProjection = mult(projection, mult(V, shadowModelMatrix));
 
-        device.queue.writeBuffer(uniformBufferShadow, 0, flatten(mvpShadow));
+        device.queue.writeBuffer(uniformBufferShadow, 0, flatten(shadowModelViewProjection));
         device.queue.writeBuffer(
             uniformBufferShadow,
             sizeof["mat4"],
             new Float32Array([0.0]),
         );
 
-        const encoder = device.createCommandEncoder();
-        const pass = encoder.beginRenderPass({
+        const commandEncoder = device.createCommandEncoder();
+        const renderPass = commandEncoder.beginRenderPass({
             colorAttachments: [
                 {
-                    view: msaaTexture.createView(),
+                    view: multisampleTexture.createView(),
                     resolveTarget: context.getCurrentTexture().createView(),
                     loadOp: "clear",
                     storeOp: "store",
                     clearValue: {
-                        r: bgColor[0],
-                        g: bgColor[1],
-                        b: bgColor[2],
-                        a: bgColor[3],
+                        r: backgroundColor[0],
+                        g: backgroundColor[1],
+                        b: backgroundColor[2],
+                        a: backgroundColor[3],
                     },
                 },
             ],
@@ -360,24 +360,24 @@ async function main() {
             },
         });
 
-        pass.setPipeline(pipeline);
-        pass.setIndexBuffer(indexBuffer, "uint32");
-        pass.setVertexBuffer(0, positionBuffer);
-        pass.setVertexBuffer(1, texCoordBuffer);
+        renderPass.setPipeline(pipeline);
+        renderPass.setIndexBuffer(indexBuffer, "uint32");
+        renderPass.setVertexBuffer(0, positionBuffer);
+        renderPass.setVertexBuffer(1, textureCoordinateBuffer);
 
-        pass.setBindGroup(0, bindGroupGround);
-        pass.drawIndexed(6);
+        renderPass.setBindGroup(0, bindGroupGround);
+        renderPass.drawIndexed(6);
 
-        pass.setPipeline(pipelineShadows);
-        pass.setBindGroup(0, bindGroupShadows);
-        pass.drawIndexed(indices.length - 6, 1, 6);
+        renderPass.setPipeline(pipelineShadows);
+        renderPass.setBindGroup(0, bindGroupShadows);
+        renderPass.drawIndexed(indices.length - 6, 1, 6);
 
-        pass.setPipeline(pipeline);
-        pass.setBindGroup(0, bindGroupObjects);
-        pass.drawIndexed(indices.length - 6, 1, 6);
+        renderPass.setPipeline(pipeline);
+        renderPass.setBindGroup(0, bindGroupObjects);
+        renderPass.drawIndexed(indices.length - 6, 1, 6);
 
-        pass.end();
-        device.queue.submit([encoder.finish()]);
+        renderPass.end();
+        device.queue.submit([commandEncoder.finish()]);
     }
 
     let lastTime = performance.now();

@@ -13,17 +13,17 @@ function subdivideOnce(positions, indices) {
         const key = edgeKey(i0, i1);
         if (cache.has(key)) return cache.get(key);
 
-        const m = normalize(add(newPositions[i0], newPositions[i1]));
-        const idx = newPositions.length;
-        newPositions.push(m);
-        cache.set(key, idx);
-        return idx;
+        const midpoint = normalize(add(newPositions[i0], newPositions[i1]));
+        const index = newPositions.length;
+        newPositions.push(midpoint);
+        cache.set(key, index);
+        return index;
     }
 
-    for (let t = 0; t < indices.length; t += 3) {
-        const i0 = indices[t + 0];
-        const i1 = indices[t + 1];
-        const i2 = indices[t + 2];
+    for (let triangleIndex = 0; triangleIndex < indices.length; triangleIndex += 3) {
+        const i0 = indices[triangleIndex + 0];
+        const i1 = indices[triangleIndex + 1];
+        const i2 = indices[triangleIndex + 2];
 
         const a = getMid(i0, i1);
         const b = getMid(i1, i2);
@@ -36,21 +36,21 @@ function subdivideOnce(positions, indices) {
 }
 
 function buildSphere(level, basePositions, baseIndices) {
-    let pos = basePositions.slice();
-    let ind = new Uint32Array(baseIndices);
+    let position = basePositions.slice();
+    let indices = new Uint32Array(baseIndices);
 
     for (let k = 0; k < level; k++) {
-        const r = subdivideOnce(pos, ind);
-        pos = r.positions;
-        ind = r.indices;
+        const subdivision = subdivideOnce(position, indices);
+        position = subdivision.positions;
+        indices = subdivision.indices;
     }
-    return { positions: pos, indices: ind };
+    return { positions: position, indices: indices };
 }
 
 function maxCounts(maxLevel) {
-    const pow = 4 ** maxLevel;
-    const maxVertexCount = 2 * pow + 2;
-    const maxIndexCount = 12 * pow;
+    const power = 4 ** maxLevel;
+    const maxVertexCount = 2 * power + 2;
+    const maxIndexCount = 12 * power;
     return { maxVertexCount, maxIndexCount };
 }
 
@@ -58,8 +58,8 @@ window.onload = function () {
     main();
 };
 async function main() {
-    const gpu = navigator.gpu;
-    const adapter = await gpu.requestAdapter({
+    const graphicsProcessingUnit = navigator.gpu;
+    const adapter = await graphicsProcessingUnit.requestAdapter({
         powerPreference: "high-performance",
     });
     const device = await adapter.requestDevice();
@@ -82,7 +82,7 @@ async function main() {
         vec3(0.0, (2.0 * M_SQRT2) / 3.0, -1.0 / 3.0),
         vec3(-M_SQRT6 / 3.0, -M_SQRT2 / 3.0, -1.0 / 3.0),
         vec3(M_SQRT6 / 3.0, -M_SQRT2 / 3.0, -1.0 / 3.0),
-    ].map((v) => normalize(v));
+    ].map((vertex) => normalize(vertex));
 
     const baseIndices = new Uint32Array([0, 1, 2, 0, 3, 1, 1, 3, 2, 0, 2, 3]);
 
@@ -125,9 +125,9 @@ async function main() {
         usage: GPUTextureUsage.RENDER_ATTACHMENT,
     });
 
-    const bgColor = vec4(0.3921, 0.5843, 0.9294, 1.0);
+    const backgroundColor = vec4(0.3921, 0.5843, 0.9294, 1.0);
 
-    const Mst = mat4(
+    const depthCorrectionMatrix = mat4(
         1.0,
         0.0,
         0.0,
@@ -147,35 +147,35 @@ async function main() {
     );
 
     let P = perspective(45, canvas.width / canvas.height, 0.1, 100.0);
-    P = mult(Mst, P);
+    P = mult(depthCorrectionMatrix, P);
 
     const eye = vec3(0, 0, -4);
     const V = lookAt(eye, vec3(0, 0, 0), vec3(0, 1, 0));
     const M = mat4();
 
-    const mvp = mult(P, mult(V, M));
+    const modelViewProjection = mult(P, mult(V, M));
 
     const uniformBuffer = device.createBuffer({
         size: sizeof["mat4"],
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
-    device.queue.writeBuffer(uniformBuffer, 0, flatten(mvp));
+    device.queue.writeBuffer(uniformBuffer, 0, flatten(modelViewProjection));
 
-    const wgslFile = document.getElementById("wgsl").src;
-    const wgslCode = await fetch(wgslFile, { cache: "reload" }).then((r) =>
-        r.text(),
+    const shaderFile = document.getElementById("wgsl").src;
+    const shaderCode = await fetch(shaderFile, { cache: "reload" }).then((response) =>
+        response.text(),
     );
-    const wgsl = device.createShaderModule({ code: wgslCode });
+    const shaderModule = device.createShaderModule({ code: shaderCode });
 
     const pipeline = device.createRenderPipeline({
         layout: "auto",
         vertex: {
-            module: wgsl,
+            module: shaderModule,
             entryPoint: "main_vs",
             buffers: [positionBufferLayout],
         },
         fragment: {
-            module: wgsl,
+            module: shaderModule,
             entryPoint: "main_fs",
             targets: [{ format: canvasFormat }],
         },
@@ -205,19 +205,19 @@ async function main() {
     }
 
     function render() {
-        const encoder = device.createCommandEncoder();
+        const commandEncoder = device.createCommandEncoder();
 
-        const pass = encoder.beginRenderPass({
+        const renderPass = commandEncoder.beginRenderPass({
             colorAttachments: [
                 {
                     view: context.getCurrentTexture().createView(),
                     loadOp: "clear",
                     storeOp: "store",
                     clearValue: {
-                        r: bgColor[0],
-                        g: bgColor[1],
-                        b: bgColor[2],
-                        a: bgColor[3],
+                        r: backgroundColor[0],
+                        g: backgroundColor[1],
+                        b: backgroundColor[2],
+                        a: backgroundColor[3],
                     },
                 },
             ],
@@ -229,14 +229,14 @@ async function main() {
             },
         });
 
-        pass.setPipeline(pipeline);
-        pass.setBindGroup(0, bindGroup);
-        pass.setVertexBuffer(0, positionBuffer);
-        pass.setIndexBuffer(indexBuffer, "uint32");
-        pass.drawIndexed(indices.length);
+        renderPass.setPipeline(pipeline);
+        renderPass.setBindGroup(0, bindGroup);
+        renderPass.setVertexBuffer(0, positionBuffer);
+        renderPass.setIndexBuffer(indexBuffer, "uint32");
+        renderPass.drawIndexed(indices.length);
 
-        pass.end();
-        device.queue.submit([encoder.finish()]);
+        renderPass.end();
+        device.queue.submit([commandEncoder.finish()]);
     }
 
     document.getElementById("plus").onclick = () => {

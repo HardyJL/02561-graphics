@@ -4,8 +4,8 @@ struct Uniforms {
     L_a: f32,
     k_d: f32,
     k_s: f32,
-    s: f32,
-    mvp: mat4x4f,
+    shininess: f32,
+    modelViewProjection: mat4x4f,
 }
 
 @group(0) @binding(0)
@@ -15,7 +15,7 @@ struct VSOut {
     @builtin(position)
     position: vec4f,
     @location(0)
-    inPos: vec4f,
+    inputPosition: vec4f,
     @location(1)
     color: vec4f,
     @location(2)
@@ -24,22 +24,22 @@ struct VSOut {
 
 @vertex
 fn main_vs(
-    @location(0)inPos: vec4f,
+    @location(0)inputPosition: vec4f,
     @location(1) color: vec4f,
     @location(2) normal: vec4f,
     @builtin(instance_index) instance: u32
 ) -> VSOut {
-    var vsOut: VSOut;
-    vsOut.position = uniforms.mvp * inPos;
-    vsOut.inPos = inPos;
-    vsOut.color = color;
-    vsOut.normal = normal;
-    return vsOut;
+    var vertexShaderOutput: VSOut;
+    vertexShaderOutput.position = uniforms.modelViewProjection * inputPosition;
+    vertexShaderOutput.inputPosition = inputPosition;
+    vertexShaderOutput.color = color;
+    vertexShaderOutput.normal = normal;
+    return vertexShaderOutput;
 }
 
 @fragment
 fn main_fs(
-    @location(0)inPos: vec4f,
+    @location(0)inputPosition: vec4f,
     @location(1) color: vec4f,
     @location(2) normal: vec4f
 ) -> @location(0) vec4f {
@@ -55,10 +55,10 @@ fn main_fs(
     let L_i = L_e;
     let L_a = vec3f(1, 1, 1) * uniforms.L_a;
 
-    let w_o = normalize(uniforms.eye - inPos.xyz);
+    let w_o = normalize(uniforms.eye - inputPosition.xyz);
     let w_r = 2 * dot(omega_i, n) * n - omega_i;
 
-    let L_P_rs = k_s * L_i * pow(max(dot(w_r, w_o), 0.0), uniforms.s);
+    let L_P_rs = k_s * L_i * pow(max(dot(w_r, w_o), 0.0), uniforms.shininess);
 
     let L_rd = k_d * L_e * max(dot(n, omega_i), 0.0);
     let L_ra = k_a * L_a;

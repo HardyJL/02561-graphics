@@ -11,14 +11,14 @@ struct VSOut {
 };
 
 @vertex
-fn main_vs(@location(0)inPos: vec2f, @location(1) inColor: vec3f) -> VSOut {
-    var vsOut: VSOut;
-    vsOut.position = vec4f(inPos.x, inPos.y + uniforms.offset, 0.0, 1.0);
-    vsOut.color = inColor;
-    return vsOut;
+fn main_vs(@location(0)inputPosition: vec2f, @location(1) inputColor: vec3f) -> VSOut {
+    var vertexShaderOutput: VSOut;
+    vertexShaderOutput.position = vec4f(inputPosition.x, inputPosition.y + uniforms.offset, 0.0, 1.0);
+    vertexShaderOutput.color = inputColor;
+    return vertexShaderOutput;
 }
 
 @fragment
-fn main_fs(@location(0)inColor: vec3f) -> @location(0) vec4f {
-    return vec4f(inColor, 1.0);
+fn main_fs(@location(0)inputColor: vec3f) -> @location(0) vec4f {
+    return vec4f(inputColor, 1.0);
 }

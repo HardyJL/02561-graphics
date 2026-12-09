@@ -4,8 +4,8 @@ window.onload = function () {
 };
 
 async function main() {
-    const gpu = navigator.gpu;
-    const adapter = await gpu.requestAdapter();
+    const graphicsProcessingUnit = navigator.gpu;
+    const adapter = await graphicsProcessingUnit.requestAdapter();
     const device = await adapter.requestDevice();
     const canvas = document.getElementById("my-canvas");
     const context = canvas.getContext("webgpu");
@@ -28,7 +28,7 @@ async function main() {
         vec3(0, 1, 1),
     ];
 
-    const edgeIdx = new Uint16Array([
+    const edgeIndices = new Uint16Array([
         0, 1, 1, 2, 2, 3, 3, 0, 4, 5, 5, 6, 6, 7, 7, 4, 0, 4, 1, 5, 2, 6, 3, 7,
     ]);
 
@@ -49,50 +49,50 @@ async function main() {
     device.queue.writeBuffer(colorBuffer, 0, flatten(colors));
 
     const indexBuffer = device.createBuffer({
-        size: edgeIdx.byteLength,
+        size: edgeIndices.byteLength,
         usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST,
     });
-    device.queue.writeBuffer(indexBuffer, 0, edgeIdx);
+    device.queue.writeBuffer(indexBuffer, 0, edgeIndices);
 
-    const posLayout = {
+    const positionBufferLayout = {
         arrayStride: sizeof["vec3"],
         attributes: [{ shaderLocation: 0, offset: 0, format: "float32x3" }],
     };
-    const colLayout = {
+    const colorBufferLayout = {
         arrayStride: sizeof["vec4"],
         attributes: [{ shaderLocation: 1, offset: 0, format: "float32x4" }],
     };
 
     let P = perspective(45, canvas.width / canvas.height, 0.1, 100.0);
 
-    const depthFix = mat4(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
-    P = mult(depthFix, P);
+    const depthCorrectionMatrix = mat4(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
+    P = mult(depthCorrectionMatrix, P);
 
     const V = lookAt(vec3(0, 0, 0), vec3(0, 0, 1), vec3(0, 1, 0));
 
     const center = translate(-0.5, -0.5, -0.5);
 
-    const S = scalem(1.35, 1.35, 1.35);
-    const zDist = 6.3;
+    const scaleMatrix = scalem(1.35, 1.35, 1.35);
+    const zDistance = 6.3;
     const xGap = 3.1;
     const yLift = 0.1;
 
-    const MThree = mult(
-        translate(-xGap, yLift, zDist),
-        mult(rotateY(-45), mult(rotateX(35), mult(S, center))),
+    const modelMatrixThree = mult(
+        translate(-xGap, yLift, zDistance),
+        mult(rotateY(-45), mult(rotateX(35), mult(scaleMatrix, center))),
     );
 
-    const MOne = mult(translate(0, yLift, zDist), mult(S, center));
+    const modelMatrixOne = mult(translate(0, yLift, zDistance), mult(scaleMatrix, center));
 
-    const MTwo = mult(
-        translate(+xGap, yLift, zDist),
-        mult(rotateY(45), mult(S, center)),
+    const modelMatrixTwo = mult(
+        translate(+xGap, yLift, zDistance),
+        mult(rotateY(45), mult(scaleMatrix, center)),
     );
 
-    const MVP = [
-        mult(P, mult(V, MThree)),
-        mult(P, mult(V, MOne)),
-        mult(P, mult(V, MTwo)),
+    const modelViewProjections = [
+        mult(P, mult(V, modelMatrixThree)),
+        mult(P, mult(V, modelMatrixOne)),
+        mult(P, mult(V, modelMatrixTwo)),
     ];
 
     const uniformBuffer = device.createBuffer({
@@ -103,31 +103,31 @@ async function main() {
     device.queue.writeBuffer(
         uniformBuffer,
         sizeof["mat4"] * 0,
-        flatten(MVP[0]),
+        flatten(modelViewProjections[0]),
     );
     device.queue.writeBuffer(
         uniformBuffer,
         sizeof["mat4"] * 1,
-        flatten(MVP[1]),
+        flatten(modelViewProjections[1]),
     );
     device.queue.writeBuffer(
         uniformBuffer,
         sizeof["mat4"] * 2,
-        flatten(MVP[2]),
+        flatten(modelViewProjections[2]),
     );
 
-    const wgslFile = document.getElementById("wgsl").src;
-    const wgslCode = await fetch(wgslFile, { cache: "reload" }).then((r) =>
-        r.text(),
+    const shaderFile = document.getElementById("wgsl").src;
+    const shaderCode = await fetch(shaderFile, { cache: "reload" }).then((response) =>
+        response.text(),
     );
-    const shader = device.createShaderModule({ code: wgslCode });
+    const shader = device.createShaderModule({ code: shaderCode });
 
     const pipeline = device.createRenderPipeline({
         layout: "auto",
         vertex: {
             module: shader,
             entryPoint: "main_vs",
-            buffers: [posLayout, colLayout],
+            buffers: [positionBufferLayout, colorBufferLayout],
         },
         fragment: {
             module: shader,
@@ -142,30 +142,30 @@ async function main() {
         entries: [{ binding: 0, resource: { buffer: uniformBuffer } }],
     });
 
-    const bg = vec4(0.3921, 0.5843, 0.9294, 1.0);
+    const backgroundColor = vec4(0.3921, 0.5843, 0.9294, 1.0);
 
     function render() {
-        const encoder = device.createCommandEncoder();
-        const pass = encoder.beginRenderPass({
+        const commandEncoder = device.createCommandEncoder();
+        const renderPass = commandEncoder.beginRenderPass({
             colorAttachments: [
                 {
                     view: context.getCurrentTexture().createView(),
                     loadOp: "clear",
                     storeOp: "store",
-                    clearValue: { r: bg[0], g: bg[1], b: bg[2], a: bg[3] },
+                    clearValue: { r: backgroundColor[0], g: backgroundColor[1], b: backgroundColor[2], a: backgroundColor[3] },
                 },
             ],
         });
 
-        pass.setPipeline(pipeline);
-        pass.setBindGroup(0, bindGroup);
-        pass.setVertexBuffer(0, positionBuffer);
-        pass.setVertexBuffer(1, colorBuffer);
-        pass.setIndexBuffer(indexBuffer, "uint16");
-        pass.drawIndexed(edgeIdx.length, 3);
+        renderPass.setPipeline(pipeline);
+        renderPass.setBindGroup(0, bindGroup);
+        renderPass.setVertexBuffer(0, positionBuffer);
+        renderPass.setVertexBuffer(1, colorBuffer);
+        renderPass.setIndexBuffer(indexBuffer, "uint16");
+        renderPass.drawIndexed(edgeIndices.length, 3);
 
-        pass.end();
-        device.queue.submit([encoder.finish()]);
+        renderPass.end();
+        device.queue.submit([commandEncoder.finish()]);
     }
 
     render();
