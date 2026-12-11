@@ -5,15 +5,26 @@ struct Uniforms {
     screen: vec4f,
 };
 
+struct Sprite {
+    position: vec2f,
+    textureIndex: f32,
+    _padding: f32,
+};
+
 @group(0) @binding(0) var<uniform> uniforms: Uniforms;
 @group(0) @binding(1) var<storage, read> worldMap: array<u32>;
 @group(0) @binding(2) var wallTextures: texture_2d_array<f32>;
+@group(0) @binding(3) var<storage, read> sprites: array<Sprite>;
 
 const MAP_WIDTH: i32 = 24;
 const MAP_HEIGHT: i32 = 24;
 const TEX_WIDTH: i32 = 64;
 const TEX_HEIGHT: i32 = 64;
-const TEXTURE_COUNT: i32 = 8;
+const TEXTURE_COUNT: i32 = 11;
+
+// The article reuses the wall texture array for the floor and ceiling.
+const FLOOR_TEXTURE: i32 = 3; // greystone.png
+const CEILING_TEXTURE: i32 = 6; // wood.png
 
 struct Hit {
     distance: f32,
@@ -121,6 +132,89 @@ fn castRay(origin: vec2f, rayDir: vec2f) -> Hit {
     return result;
 }
 
+fn floorTextureCoords(floorPos: vec2f) -> vec2i {
+    // The fractional part of the world position selects the texel; the mask
+    // keeps the result inside the texture if the coordinates become negative.
+    let texX = i32(fract(floorPos.x) * f32(TEX_WIDTH)) & (TEX_WIDTH - 1);
+    let texY = i32(fract(floorPos.y) * f32(TEX_HEIGHT)) & (TEX_HEIGHT - 1);
+
+    return vec2i(texX, texY);
+}
+
+fn sampleSprites(fragCoord: vec2f, wallDistance: f32) -> vec4f {
+    let screenWidth = uniforms.screen.x;
+    let screenHeight = uniforms.screen.y;
+
+    // Inverse of the 2x2 camera matrix [planeX dirX; planeY dirY].
+    let invDet =
+        1.0 / (uniforms.plane.x * uniforms.dir.y - uniforms.dir.x * uniforms.plane.y);
+
+    // Start at the wall distance so sprites behind the wall are skipped. The
+    // nearest opaque sprite wins, which is equivalent to the article's
+    // far-to-near sorted drawing order.
+    var bestDistance = wallDistance;
+    var result = vec4f(0.0);
+
+    for (var i = 0u; i < arrayLength(&sprites); i++) {
+        let sprite = sprites[i];
+        let relative = sprite.position - uniforms.pos.xy;
+
+        // Transform the sprite position into camera space.
+        let transformX = invDet *
+            (uniforms.dir.y * relative.x - uniforms.dir.x * relative.y);
+        let transformY = invDet *
+            (-uniforms.plane.y * relative.x + uniforms.plane.x * relative.y);
+
+        if (transformY <= 0.0 || transformY >= bestDistance) {
+            continue;
+        }
+
+        let spriteScreenX = (screenWidth * 0.5) * (1.0 + transformX / transformY);
+        let spriteSize = abs(screenHeight / transformY);
+        let drawStartX = spriteScreenX - spriteSize * 0.5;
+        let drawEndX = spriteScreenX + spriteSize * 0.5;
+        let drawStartY = screenHeight * 0.5 - spriteSize * 0.5;
+        let drawEndY = screenHeight * 0.5 + spriteSize * 0.5;
+
+        if (fragCoord.x < drawStartX || fragCoord.x >= drawEndX ||
+            fragCoord.y < drawStartY || fragCoord.y >= drawEndY) {
+            continue;
+        }
+
+        let texX = clamp(
+            i32((fragCoord.x - drawStartX) * f32(TEX_WIDTH) / spriteSize),
+            0,
+            TEX_WIDTH - 1
+        );
+        let texY = clamp(
+            i32((fragCoord.y - drawStartY) * f32(TEX_HEIGHT) / spriteSize),
+            0,
+            TEX_HEIGHT - 1
+        );
+        let textureIndex = clamp(
+            i32(sprite.textureIndex),
+            0,
+            TEXTURE_COUNT - 1
+        );
+        let texel = textureLoad(
+            wallTextures,
+            vec2i(texX, texY),
+            textureIndex,
+            0
+        );
+
+        // Black is the transparent color in the sprite textures.
+        if (texel.r <= 0.0 && texel.g <= 0.0 && texel.b <= 0.0) {
+            continue;
+        }
+
+        bestDistance = transformY;
+        result = vec4f(texel.rgb, 1.0);
+    }
+
+    return result;
+}
+
 @vertex
 fn main_vs(@builtin(vertex_index) vertexIndex: u32) -> @builtin(position) vec4f {
     var positions = array<vec2f, 3>(
@@ -148,50 +242,90 @@ fn main_fs(@builtin(position) fragCoord: vec4f) -> @location(0) vec4f {
     let drawStart = -lineHeight * 0.5 + screenHeight * 0.5;
     let drawEnd = lineHeight * 0.5 + screenHeight * 0.5;
 
+    var color = vec3f(0.0);
+
     if (fragCoord.y < drawStart || fragCoord.y >= drawEnd) {
-        return vec4f(0.0, 0.0, 0.0, 1.0);
+        // FLOOR AND CEILING CASTING
+        // The ceiling is the mirror image of the floor, so the distance is
+        // based on the absolute offset from the horizon. The vertical camera
+        // position is exactly halfway between floor and ceiling.
+        let p = max(abs(fragCoord.y - screenHeight * 0.5), 0.5);
+        let rowDistance = (0.5 * screenHeight) / p;
+        let floorPos = uniforms.pos.xy + rowDistance * rayDir;
+        let floorTex = floorTextureCoords(floorPos);
+
+        // The floor is made darker to suggest depth, like the article does.
+        if (fragCoord.y >= screenHeight * 0.5) {
+            color = textureLoad(
+                wallTextures,
+                floorTex,
+                FLOOR_TEXTURE,
+                0
+            ).rgb * 0.5;
+        } else {
+            color = textureLoad(
+                wallTextures,
+                floorTex,
+                CEILING_TEXTURE,
+                0
+            ).rgb;
+        }
+    } else {
+        color = vec3f(1.0, 1.0, 0.0);
+
+        if (uniforms.screen.z > 0.5) {
+            var texX = i32(hit.wallX * f32(TEX_WIDTH));
+
+            if (hit.side == 0 && rayDir.x > 0.0) {
+                texX = TEX_WIDTH - texX - 1;
+            }
+            if (hit.side == 1 && rayDir.y < 0.0) {
+                texX = TEX_WIDTH - texX - 1;
+            }
+            texX = clamp(texX, 0, TEX_WIDTH - 1);
+
+            let texY = clamp(
+                i32(floor(
+                    (fragCoord.y - drawStart) * f32(TEX_HEIGHT) / lineHeight
+                )),
+                0,
+                TEX_HEIGHT - 1
+            );
+            let texNum = clamp(i32(hit.cell) - 1, 0, TEXTURE_COUNT - 1);
+
+            color = textureLoad(
+                wallTextures,
+                vec2i(texX, texY),
+                texNum,
+                0
+            ).rgb;
+        } else if (hit.cell == 1u) {
+            color = vec3f(1.0, 0.0, 0.0);
+        } else if (hit.cell == 2u) {
+            color = vec3f(0.0, 1.0, 0.0);
+        } else if (hit.cell == 3u) {
+            color = vec3f(0.0, 0.35, 1.0);
+        } else if (hit.cell == 4u) {
+            color = vec3f(1.0, 1.0, 1.0);
+        } else if (hit.cell == 5u) {
+            color = vec3f(0.0, 1.0, 1.0);
+        } else if (hit.cell == 6u) {
+            color = vec3f(1.0, 0.0, 1.0);
+        } else if (hit.cell == 7u) {
+            color = vec3f(1.0, 0.5, 0.0);
+        }
+
+        // The article darkens y-sides to suggest depth without a real lighting pass.
+        if (hit.side == 1) {
+            color *= 0.5;
+        }
     }
 
-    var color = vec3f(1.0, 1.0, 0.0);
-
-    if (uniforms.screen.z > 0.5) {
-        var texX = i32(hit.wallX * f32(TEX_WIDTH));
-
-        if (hit.side == 0 && rayDir.x > 0.0) {
-            texX = TEX_WIDTH - texX - 1;
-        }
-        if (hit.side == 1 && rayDir.y < 0.0) {
-            texX = TEX_WIDTH - texX - 1;
-        }
-        texX = clamp(texX, 0, TEX_WIDTH - 1);
-
-        let texY = clamp(
-            i32(floor((fragCoord.y - drawStart) * f32(TEX_HEIGHT) / lineHeight)),
-            0,
-            TEX_HEIGHT - 1
-        );
-        let texNum = clamp(i32(hit.cell) - 1, 0, TEXTURE_COUNT - 1);
-
-        color = textureLoad(wallTextures, vec2i(texX, texY), texNum, 0).rgb;
-    } else if (hit.cell == 1u) {
-        color = vec3f(1.0, 0.0, 0.0);
-    } else if (hit.cell == 2u) {
-        color = vec3f(0.0, 1.0, 0.0);
-    } else if (hit.cell == 3u) {
-        color = vec3f(0.0, 0.35, 1.0);
-    } else if (hit.cell == 4u) {
-        color = vec3f(1.0, 1.0, 1.0);
-    } else if (hit.cell == 5u) {
-        color = vec3f(0.0, 1.0, 1.0);
-    } else if (hit.cell == 6u) {
-        color = vec3f(1.0, 0.0, 1.0);
-    } else if (hit.cell == 7u) {
-        color = vec3f(1.0, 0.5, 0.0);
-    }
-
-    // The article darkens y-sides to suggest depth without a real lighting pass.
-    if (hit.side == 1) {
-        color *= 0.5;
+    // Sprites are drawn after the floor and walls, and only where they are in
+    // front of the wall distance stored for this screen column.
+    let spritePixel = sampleSprites(fragCoord.xy, hit.distance);
+    if (spritePixel.a > 0.0) {
+        color = spritePixel.rgb;
     }
 
     return vec4f(color, 1.0);

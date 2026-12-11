@@ -4,7 +4,6 @@ const MAP_WIDTH = 24;
 const MAP_HEIGHT = 24;
 const TEXTURE_WIDTH = 64;
 const TEXTURE_HEIGHT = 64;
-const TEXTURE_COUNT = 8;
 
 const WALL_TEXTURE_FILES = [
     "eagle.png",
@@ -16,6 +15,20 @@ const WALL_TEXTURE_FILES = [
     "wood.png",
     "colorstone.png",
 ];
+
+const SPRITE_TEXTURE_FILES = [
+    "barrel.png",
+    "pillar.png",
+    "greenlight.png",
+];
+
+const TEXTURE_FILES = [...WALL_TEXTURE_FILES, ...SPRITE_TEXTURE_FILES];
+const TEXTURE_COUNT = TEXTURE_FILES.length;
+
+// Sprite layers come after the wall textures in the texture array.
+const BARREL_TEXTURE = WALL_TEXTURE_FILES.length;
+const PILLAR_TEXTURE = WALL_TEXTURE_FILES.length + 1;
+const GREENLIGHT_TEXTURE = WALL_TEXTURE_FILES.length + 2;
 
 // The tutorial indexes the map as worldMap[x][y], so keeping the literal layout
 // makes the DDA and collision code easy to compare with the article.
@@ -44,6 +57,35 @@ const worldMap = [
     [4, 0, 6, 0, 6, 0, 0, 0, 0, 4, 6, 0, 6, 2, 0, 0, 5, 0, 0, 2, 0, 0, 0, 2],
     [4, 0, 0, 0, 0, 0, 0, 0, 0, 4, 6, 0, 6, 2, 0, 0, 0, 0, 0, 2, 0, 0, 0, 2],
     [4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 1, 1, 1, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3],
+];
+
+// Sprite positions use the same world coordinates as the raycasting map.
+const sprites = [
+    // green light in front of the player start
+    { x: 8.5, y: 4.5, texture: GREENLIGHT_TEXTURE },
+    // green lights around the map
+    { x: 10.5, y: 2.5, texture: GREENLIGHT_TEXTURE },
+    { x: 10.5, y: 10.5, texture: GREENLIGHT_TEXTURE },
+    { x: 3.5, y: 6.5, texture: GREENLIGHT_TEXTURE },
+    { x: 3.5, y: 10.5, texture: GREENLIGHT_TEXTURE },
+    { x: 7.5, y: 8.5, texture: GREENLIGHT_TEXTURE },
+    { x: 17.5, y: 14.5, texture: GREENLIGHT_TEXTURE },
+    { x: 20.5, y: 15.5, texture: GREENLIGHT_TEXTURE },
+
+    // row of pillars to make the fisheye correction easy to see
+    { x: 10.5, y: 3.5, texture: PILLAR_TEXTURE },
+    { x: 10.5, y: 4.5, texture: PILLAR_TEXTURE },
+    { x: 10.5, y: 5.5, texture: PILLAR_TEXTURE },
+
+    // barrels spread around the map
+    { x: 6.5, y: 1.5, texture: BARREL_TEXTURE },
+    { x: 7.5, y: 1.5, texture: BARREL_TEXTURE },
+    { x: 6.5, y: 3.5, texture: BARREL_TEXTURE },
+    { x: 7.5, y: 6.5, texture: BARREL_TEXTURE },
+    { x: 3.5, y: 4.5, texture: BARREL_TEXTURE },
+    { x: 17.5, y: 15.5, texture: BARREL_TEXTURE },
+    { x: 18.5, y: 21.5, texture: BARREL_TEXTURE },
+    { x: 21.5, y: 1.5, texture: BARREL_TEXTURE },
 ];
 
 function getOptions() {
@@ -108,13 +150,27 @@ async function main() {
     });
     device.queue.writeBuffer(mapBuffer, 0, mapData);
 
+    // Each sprite is stored as position.x, position.y, texture index, padding.
+    const spriteData = new Float32Array(sprites.length * 4);
+    for (let i = 0; i < sprites.length; ++i) {
+        spriteData[i * 4 + 0] = sprites[i].x;
+        spriteData[i * 4 + 1] = sprites[i].y;
+        spriteData[i * 4 + 2] = sprites[i].texture;
+    }
+
+    const spriteBuffer = device.createBuffer({
+        size: spriteData.byteLength,
+        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+    });
+    device.queue.writeBuffer(spriteBuffer, 0, spriteData);
+
     const uniformBuffer = device.createBuffer({
         size: sizeof["vec4"] * 4,
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
 
-    const wallImages = await Promise.all(
-        WALL_TEXTURE_FILES.map((file) =>
+    const textureImages = await Promise.all(
+        TEXTURE_FILES.map((file) =>
             loadImageBitmap(new URL(`assets/${file}`, document.baseURI).href),
         ),
     );
@@ -125,13 +181,13 @@ async function main() {
         usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
     });
 
-    for (let layer = 0; layer < wallImages.length; ++layer) {
+    for (let layer = 0; layer < textureImages.length; ++layer) {
         device.queue.copyExternalImageToTexture(
-            { source: wallImages[layer], flipY: false },
+            { source: textureImages[layer], flipY: false },
             { texture: wallTexture, origin: [0, 0, layer] },
             {
-                width: wallImages[layer].width,
-                height: wallImages[layer].height,
+                width: textureImages[layer].width,
+                height: textureImages[layer].height,
             },
         );
     }
@@ -170,6 +226,7 @@ async function main() {
             { binding: 0, resource: { buffer: uniformBuffer } },
             { binding: 1, resource: { buffer: mapBuffer } },
             { binding: 2, resource: wallTextureView },
+            { binding: 3, resource: { buffer: spriteBuffer } },
         ],
     });
 
