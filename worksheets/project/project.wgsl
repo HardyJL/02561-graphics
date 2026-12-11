@@ -21,8 +21,6 @@ const MAP_HEIGHT: i32 = 24;
 const TEX_WIDTH: i32 = 64;
 const TEX_HEIGHT: i32 = 64;
 const TEXTURE_COUNT: i32 = 11;
-
-// The article reuses the wall texture array for the floor and ceiling.
 const FLOOR_TEXTURE: i32 = 3; // greystone.png
 const CEILING_TEXTURE: i32 = 6; // wood.png
 
@@ -36,15 +34,10 @@ struct Hit {
 fn castRay(origin: vec2f, rayDir: vec2f) -> Hit {
     var result = Hit();
     result.distance = 1e30;
-    result.cell = 0u;
-    result.side = 0;
-    result.wallX = 0.0;
 
     var mapX = i32(floor(origin.x));
     var mapY = i32(floor(origin.y));
 
-    // deltaDist is scaled by |rayDir| so sideDist also yields the perpendicular
-    // distance that avoids the fisheye distortion described in the article.
     var deltaDistX = 1e30;
     var deltaDistY = 1e30;
     if (rayDir.x != 0.0) {
@@ -54,10 +47,10 @@ fn castRay(origin: vec2f, rayDir: vec2f) -> Hit {
         deltaDistY = abs(1.0 / rayDir.y);
     }
 
-    var stepX = 1;
-    var stepY = 1;
-    var sideDistX = 0.0;
-    var sideDistY = 0.0;
+    var stepX: i32;
+    var stepY: i32;
+    var sideDistX: f32;
+    var sideDistY: f32;
 
     if (rayDir.x < 0.0) {
         stepX = -1;
@@ -80,8 +73,6 @@ fn castRay(origin: vec2f, rayDir: vec2f) -> Hit {
     var cell = 0u;
     var iterations = 0;
 
-    // Jumping exactly one grid cell at a time keeps the DDA exact; sampling at a
-    // fixed step size could skip over a thin wall.
     while (!hit && iterations < 256) {
         iterations += 1;
 
@@ -109,17 +100,13 @@ fn castRay(origin: vec2f, rayDir: vec2f) -> Hit {
         return result;
     }
 
-    var perpWallDist = 0.0;
+    var perpWallDist: f32;
+    var wallX: f32;
     if (side == 0) {
         perpWallDist = sideDistX - deltaDistX;
-    } else {
-        perpWallDist = sideDistY - deltaDistY;
-    }
-
-    var wallX = 0.0;
-    if (side == 0) {
         wallX = origin.y + perpWallDist * rayDir.y;
     } else {
+        perpWallDist = sideDistY - deltaDistY;
         wallX = origin.x + perpWallDist * rayDir.x;
     }
     wallX -= floor(wallX);
@@ -133,8 +120,6 @@ fn castRay(origin: vec2f, rayDir: vec2f) -> Hit {
 }
 
 fn floorTextureCoords(floorPos: vec2f) -> vec2i {
-    // The fractional part of the world position selects the texel; the mask
-    // keeps the result inside the texture if the coordinates become negative.
     let texX = i32(fract(floorPos.x) * f32(TEX_WIDTH)) & (TEX_WIDTH - 1);
     let texY = i32(fract(floorPos.y) * f32(TEX_HEIGHT)) & (TEX_HEIGHT - 1);
 
@@ -149,9 +134,7 @@ fn sampleSprites(fragCoord: vec2f, wallDistance: f32) -> vec4f {
     let invDet =
         1.0 / (uniforms.plane.x * uniforms.dir.y - uniforms.dir.x * uniforms.plane.y);
 
-    // Start at the wall distance so sprites behind the wall are skipped. The
-    // nearest opaque sprite wins, which is equivalent to the article's
-    // far-to-near sorted drawing order.
+    // nearest sprite in front of the wall wins
     var bestDistance = wallDistance;
     var result = vec4f(0.0);
 
@@ -159,7 +142,6 @@ fn sampleSprites(fragCoord: vec2f, wallDistance: f32) -> vec4f {
         let sprite = sprites[i];
         let relative = sprite.position - uniforms.pos.xy;
 
-        // Transform the sprite position into camera space.
         let transformX = invDet *
             (uniforms.dir.y * relative.x - uniforms.dir.x * relative.y);
         let transformY = invDet *
@@ -203,7 +185,7 @@ fn sampleSprites(fragCoord: vec2f, wallDistance: f32) -> vec4f {
             0
         );
 
-        // Black is the transparent color in the sprite textures.
+        // black = transparent
         if (texel.r <= 0.0 && texel.g <= 0.0 && texel.b <= 0.0) {
             continue;
         }
@@ -236,25 +218,18 @@ fn main_fs(@builtin(position) fragCoord: vec4f) -> @location(0) vec4f {
 
     let hit = castRay(uniforms.pos.xy, rayDir);
     let lineHeight = screenHeight / max(hit.distance, 1e-4);
-
-    // The unclipped draw origin keeps texture coordinates stable when a nearby
-    // wall is taller than the screen and would otherwise be clamped.
     let drawStart = -lineHeight * 0.5 + screenHeight * 0.5;
     let drawEnd = lineHeight * 0.5 + screenHeight * 0.5;
 
     var color = vec3f(0.0);
 
     if (fragCoord.y < drawStart || fragCoord.y >= drawEnd) {
-        // FLOOR AND CEILING CASTING
-        // The ceiling is the mirror image of the floor, so the distance is
-        // based on the absolute offset from the horizon. The vertical camera
-        // position is exactly halfway between floor and ceiling.
+        // floor and ceiling
         let p = max(abs(fragCoord.y - screenHeight * 0.5), 0.5);
         let rowDistance = (0.5 * screenHeight) / p;
         let floorPos = uniforms.pos.xy + rowDistance * rayDir;
         let floorTex = floorTextureCoords(floorPos);
 
-        // The floor is made darker to suggest depth, like the article does.
         if (fragCoord.y >= screenHeight * 0.5) {
             color = textureLoad(
                 wallTextures,
@@ -315,14 +290,12 @@ fn main_fs(@builtin(position) fragCoord: vec4f) -> @location(0) vec4f {
             color = vec3f(1.0, 0.5, 0.0);
         }
 
-        // The article darkens y-sides to suggest depth without a real lighting pass.
+        // darken y-sides
         if (hit.side == 1) {
             color *= 0.5;
         }
     }
 
-    // Sprites are drawn after the floor and walls, and only where they are in
-    // front of the wall distance stored for this screen column.
     let spritePixel = sampleSprites(fragCoord.xy, hit.distance);
     if (spritePixel.a > 0.0) {
         color = spritePixel.rgb;

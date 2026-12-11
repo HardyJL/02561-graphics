@@ -97,6 +97,31 @@
                     </div>
                 </aside>
             </div>
+            <section class="explanation" aria-labelledby="normals-explanation">
+  <h2 id="normals-explanation">Surface normals and smoothness</h2>
+
+  <p>
+    The parser reads normals from the OBJ file’s <code>vn</code> entries.
+    If the file contains no normals, it computes a face normal from the
+    cross product of two edges. The normals are passed to the vertex
+    shader as a separate attribute.
+  </p>
+
+  <p>
+    The vertex shader uses the inverse transpose of the model-view matrix
+    to transform normals into view space. This keeps them perpendicular
+    to the surface under non-uniform scaling. The fragment shader
+    renormalizes the interpolated normals before computing the diffuse
+    and specular terms.
+  </p>
+
+  <p>
+    Face normals can produce visible breaks in shading at triangle edges.
+    Averaging normals at shared vertices lets the shading vary smoothly
+    across those edges. The mesh geometry stays the same, so a coarse
+    mesh can still have an angular silhouette.
+  </p>
+</section>
         </main>
         <script>
             (function () {

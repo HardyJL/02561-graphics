@@ -25,13 +25,11 @@ const SPRITE_TEXTURE_FILES = [
 const TEXTURE_FILES = [...WALL_TEXTURE_FILES, ...SPRITE_TEXTURE_FILES];
 const TEXTURE_COUNT = TEXTURE_FILES.length;
 
-// Sprite layers come after the wall textures in the texture array.
 const BARREL_TEXTURE = WALL_TEXTURE_FILES.length;
 const PILLAR_TEXTURE = WALL_TEXTURE_FILES.length + 1;
 const GREENLIGHT_TEXTURE = WALL_TEXTURE_FILES.length + 2;
 
-// The tutorial indexes the map as worldMap[x][y], so keeping the literal layout
-// makes the DDA and collision code easy to compare with the article.
+// indexed as worldMap[x][y]
 const worldMap = [
     [4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 7, 7, 7, 7, 7, 7, 7, 7],
     [4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 7],
@@ -59,11 +57,9 @@ const worldMap = [
     [4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 1, 1, 1, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3],
 ];
 
-// Sprite positions use the same world coordinates as the raycasting map.
 const sprites = [
-    // green light in front of the player start
+    // green lights
     { x: 8.5, y: 4.5, texture: GREENLIGHT_TEXTURE },
-    // green lights around the map
     { x: 10.5, y: 2.5, texture: GREENLIGHT_TEXTURE },
     { x: 10.5, y: 10.5, texture: GREENLIGHT_TEXTURE },
     { x: 3.5, y: 6.5, texture: GREENLIGHT_TEXTURE },
@@ -72,12 +68,12 @@ const sprites = [
     { x: 17.5, y: 14.5, texture: GREENLIGHT_TEXTURE },
     { x: 20.5, y: 15.5, texture: GREENLIGHT_TEXTURE },
 
-    // row of pillars to make the fisheye correction easy to see
+    // pillars
     { x: 10.5, y: 3.5, texture: PILLAR_TEXTURE },
     { x: 10.5, y: 4.5, texture: PILLAR_TEXTURE },
     { x: 10.5, y: 5.5, texture: PILLAR_TEXTURE },
 
-    // barrels spread around the map
+    // barrels
     { x: 6.5, y: 1.5, texture: BARREL_TEXTURE },
     { x: 7.5, y: 1.5, texture: BARREL_TEXTURE },
     { x: 6.5, y: 3.5, texture: BARREL_TEXTURE },
@@ -91,22 +87,7 @@ const sprites = [
 function getOptions() {
     return {
         textured: document.getElementById("textured-walls").checked,
-        fov: parseFloat(document.getElementById("fov").value),
     };
-}
-
-function setupInputListeners(onchange) {
-    const fov = document.getElementById("fov");
-    const fovValue = document.getElementById("val-fov");
-
-    fov.addEventListener("input", () => {
-        fovValue.textContent = fov.value;
-        onchange();
-    });
-
-    document
-        .getElementById("textured-walls")
-        .addEventListener("change", onchange);
 }
 
 async function loadImageBitmap(url) {
@@ -119,9 +100,7 @@ async function loadImageBitmap(url) {
     return createImageBitmap(blob, { colorSpaceConversion: "none" });
 }
 
-window.onload = function () {
-    main();
-};
+window.onload = main;
 
 async function main() {
     const gpu = navigator.gpu;
@@ -150,7 +129,7 @@ async function main() {
     });
     device.queue.writeBuffer(mapBuffer, 0, mapData);
 
-    // Each sprite is stored as position.x, position.y, texture index, padding.
+    // x, y, texture, padding
     const spriteData = new Float32Array(sprites.length * 4);
     for (let i = 0; i < sprites.length; ++i) {
         spriteData[i * 4 + 0] = sprites[i].x;
@@ -178,7 +157,10 @@ async function main() {
     const wallTexture = device.createTexture({
         size: [TEXTURE_WIDTH, TEXTURE_HEIGHT, TEXTURE_COUNT],
         format: "rgba8unorm",
-        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+        usage:
+            GPUTextureUsage.TEXTURE_BINDING |
+            GPUTextureUsage.COPY_DST |
+            GPUTextureUsage.RENDER_ATTACHMENT,
     });
 
     for (let layer = 0; layer < textureImages.length; ++layer) {
@@ -230,12 +212,7 @@ async function main() {
         ],
     });
 
-    let posX = 4.5;
-    let posY = 4.5;
-    let dirX = 1.0;
-    let dirY = 0.0;
-    let planeX = 0.0;
-    let planeY = -0.66;
+    let posX, posY, dirX, dirY, planeX, planeY;
 
     const keys = new Set();
     let dragging = false;
@@ -245,12 +222,7 @@ async function main() {
         const mapX = Math.floor(x);
         const mapY = Math.floor(y);
 
-        if (
-            mapX < 0 ||
-            mapX >= MAP_WIDTH ||
-            mapY < 0 ||
-            mapY >= MAP_HEIGHT
-        ) {
+        if (mapX < 0 || mapX >= MAP_WIDTH || mapY < 0 || mapY >= MAP_HEIGHT) {
             return true;
         }
 
@@ -279,19 +251,6 @@ async function main() {
         planeY = oldPlaneX * sin + planeY * cos;
     }
 
-    // The article defines FOV by the ratio between the camera plane and the
-    // direction vector, so changing the slider changes the plane's length.
-    function applyFov() {
-        const fov = getOptions().fov;
-        const targetLength = Math.tan(radians(fov) / 2.0);
-        const currentLength = Math.hypot(planeX, planeY);
-
-        if (currentLength > 1e-6) {
-            planeX = (planeX / currentLength) * targetLength;
-            planeY = (planeY / currentLength) * targetLength;
-        }
-    }
-
     function resetView() {
         posX = 4.5;
         posY = 4.5;
@@ -300,7 +259,6 @@ async function main() {
         planeX = 0.0;
         planeY = -0.66;
         keys.clear();
-        applyFov();
     }
 
     function normalizeKey(event) {
@@ -311,51 +269,11 @@ async function main() {
         return event.key.toLowerCase();
     }
 
-    function isFormControl(target) {
-        return (
-            target instanceof HTMLInputElement ||
-            target instanceof HTMLSelectElement ||
-            target instanceof HTMLTextAreaElement ||
-            target instanceof HTMLButtonElement
-        );
-    }
-
-    function isTextEntry(target) {
-        return (
-            target instanceof HTMLTextAreaElement ||
-            (target instanceof HTMLInputElement &&
-                ![
-                    "range",
-                    "checkbox",
-                    "radio",
-                    "button",
-                    "submit",
-                    "reset",
-                ].includes(target.type))
-        );
-    }
-
     window.addEventListener("keydown", (event) => {
-        const target = event.target;
         const key = normalizeKey(event);
-        const controlKey =
-            key.startsWith("arrow") || key === " " || key === "enter";
-
-        if (isTextEntry(target)) {
-            return;
-        }
-
-        // Let focused controls use their own navigation keys, but keep the
-        // movement keys alive so the camera does not appear to freeze after
-        // adjusting a slider or checkbox.
-        if (isFormControl(target) && controlKey) {
-            return;
-        }
-
-        if (controlKey) {
+        if (key.startsWith("arrow") || key === " ") {
             event.preventDefault();
         }
-
         keys.add(key);
     });
 
@@ -471,9 +389,6 @@ async function main() {
 
         let dt = (now - lastTime) / 1000.0;
         lastTime = now;
-
-        // Clamp long frames so returning from a background tab cannot put the
-        // player through a wall with one oversized movement step.
         dt = Math.min(dt, 0.05);
 
         updatePlayer(dt);
@@ -484,9 +399,7 @@ async function main() {
             fpsFrames += 1;
 
             if (fpsAccumulator >= 0.5) {
-                fpsElement.textContent = String(
-                    Math.round(fpsFrames / fpsAccumulator),
-                );
+                fpsElement.textContent = Math.round(fpsFrames / fpsAccumulator);
                 fpsAccumulator = 0.0;
                 fpsFrames = 0;
             }
@@ -494,7 +407,6 @@ async function main() {
     }
 
     document.getElementById("reset-view").onclick = resetView;
-    setupInputListeners(applyFov);
-    applyFov();
+    resetView();
     requestAnimationFrame(frame);
 }

@@ -35,177 +35,42 @@
                     </canvas>
                 </div>
             </div>
-            <section class="explanation">
-                <h2>Explanation</h2>
-                <p>
-                    We used a small depth remapping matrix
-                    <math
-                        ><msub><mi class="mathbf">M</mi><mi>st</mi></msub></math
-                    >
-                    to match WebGPU’s
-                    <math
-                        ><mo>[</mo><mn>0</mn><mo>,</mo><mn>1</mn
-                        ><mo>]</mo></math
-                    >
-                    depth range:
-                </p>
-                <math display="block">
-                    <msub><mi class="mathbf">M</mi><mi>st</mi></msub>
-                    <mo>=</mo>
-                    <mrow>
-                        <mo>[</mo>
-                        <mtable>
-                            <mtr
-                                ><mtd><mn>1</mn></mtd
-                                ><mtd><mn>0</mn></mtd
-                                ><mtd><mn>0</mn></mtd
-                                ><mtd><mn>0</mn></mtd></mtr
-                            >
-                            <mtr
-                                ><mtd><mn>0</mn></mtd
-                                ><mtd><mn>1</mn></mtd
-                                ><mtd><mn>0</mn></mtd
-                                ><mtd><mn>0</mn></mtd></mtr
-                            >
-                            <mtr
-                                ><mtd><mn>0</mn></mtd
-                                ><mtd><mn>0</mn></mtd
-                                ><mtd
-                                    ><mfrac><mn>1</mn><mn>2</mn></mfrac></mtd
-                                ><mtd
-                                    ><mfrac><mn>1</mn><mn>2</mn></mfrac></mtd
-                                ></mtr
-                            >
-                            <mtr
-                                ><mtd><mn>0</mn></mtd
-                                ><mtd><mn>0</mn></mtd
-                                ><mtd><mn>0</mn></mtd
-                                ><mtd><mn>1</mn></mtd></mtr
-                            >
-                        </mtable>
-                        <mo>]</mo>
-                    </mrow>
-                </math>
-                <p>
-                    <b>Part 1 (orthographic / isometric)</b><br />
-                    Projection:
-                </p>
-                <math display="block">
-                    <msub><mi class="mathbf">P</mi><mi>ortho</mi></msub>
-                    <mo>=</mo>
-                    <mi>ortho</mi><mo>(</mo><mi>l</mi><mo>,</mo><mi>r</mi
-                    ><mo>,</mo><mi>b</mi><mo>,</mo><mi>t</mi><mo>,</mo><mi>n</mi
-                    ><mo>,</mo><mi>f</mi><mo>)</mo>
-                </math>
-                <p>View (isometric look direction toward the cube diagonal):</p>
-                <math display="block">
-                    <msub><mi class="mathbf">V</mi><mi>iso</mi></msub>
-                    <mo>=</mo>
-                    <mi>lookAt</mi><mo>(</mo><mi class="mathbf">e</mi><mo>,</mo
-                    ><mi class="mathbf">a</mi><mo>,</mo><mi class="mathbf">u</mi
-                    ><mo>)</mo>
-                </math>
-                <p>
-                    and the cube is already in
-                    <math
-                        ><msup
-                            ><mrow
-                                ><mo>[</mo><mn>0</mn><mo>,</mo><mn>1</mn
-                                ><mo>]</mo></mrow
-                            ><mn>3</mn></msup
-                        ></math
-                    >, so
-                    <math
-                        ><mi class="mathbf">M</mi><mo>=</mo
-                        ><mi class="mathbf">I</mi></math
-                    >. The composite matrix used in the vertex shader was:
-                </p>
-                <math display="block">
-                    <msub><mi class="mathbf">MVP</mi><mi>iso</mi></msub>
-                    <mo>=</mo>
-                    <msub><mi class="mathbf">M</mi><mi>st</mi></msub>
-                    <mspace width="0.167em"></mspace>
-                    <msub><mi class="mathbf">P</mi><mi>ortho</mi></msub>
-                    <mspace width="0.167em"></mspace>
-                    <msub><mi class="mathbf">V</mi><mi>iso</mi></msub>
-                    <mspace width="0.167em"></mspace>
-                    <mi class="mathbf">I</mi>
-                </math>
-                <p>
-                    <b>Part 2 (perspective / one-, two-, three-point)</b><br />
-                    Let
-                    <math>
-                        <mi class="mathbf">C</mi>
-                        <mo>=</mo>
-                        <mi>translate</mi>
-                        <mo>(</mo>
-                        <mo>−</mo><mfrac><mn>1</mn><mn>2</mn></mfrac>
-                        <mo>,</mo>
-                        <mo>−</mo><mfrac><mn>1</mn><mn>2</mn></mfrac>
-                        <mo>,</mo>
-                        <mo>−</mo><mfrac><mn>1</mn><mn>2</mn></mfrac>
-                        <mo>)</mo>
-                    </math>
-                    be the centering transform. The three model matrices were:
-                </p>
-                <math display="block">
-                    <msub><mi class="mathbf">M</mi><mn>1</mn></msub>
-                    <mo>=</mo>
-                    <mi>translate</mi><mo>(</mo><msub><mi>t</mi><mn>1</mn></msub
-                    ><mo>)</mo>
-                    <mspace width="0.167em"></mspace>
-                    <mi class="mathbf">C</mi> </math
-                ><math display="block">
-                    <msub><mi class="mathbf">M</mi><mn>2</mn></msub>
-                    <mo>=</mo>
-                    <mi>translate</mi><mo>(</mo><msub><mi>t</mi><mn>2</mn></msub
-                    ><mo>)</mo>
-                    <mspace width="0.167em"></mspace>
-                    <mi class="mathbf">C</mi> </math
-                ><math display="block">
-                    <msub><mi class="mathbf">M</mi><mn>3</mn></msub>
-                    <mo>=</mo>
-                    <mi>translate</mi><mo>(</mo><msub><mi>t</mi><mn>3</mn></msub
-                    ><mo>)</mo>
-                    <mspace width="0.167em"></mspace>
-                    <mi>rotateY</mi><mo>(</mo><mi>α</mi><mo>)</mo>
-                    <mspace width="0.167em"></mspace>
-                    <mi>rotateX</mi><mo>(</mo><mi>β</mi><mo>)</mo>
-                    <mspace width="0.167em"></mspace>
-                    <mi class="mathbf">C</mi>
-                </math>
-                <p>The view matrix:</p>
-                <math display="block">
-                    <mi class="mathbf">V</mi>
-                    <mo>=</mo>
-                    <mi>lookAt</mi><mo>(</mo><mi class="mathbf">e</mi><mo>,</mo
-                    ><mi class="mathbf">a</mi><mo>,</mo><mi class="mathbf">u</mi
-                    ><mo>)</mo>
-                </math>
-                <p>The projection matrix (pinhole camera):</p>
-                <math display="block">
-                    <msub><mi class="mathbf">P</mi><mi>persp</mi></msub>
-                    <mo>=</mo>
-                    <mi>perspective</mi><mo>(</mo><mi>fovy</mi><mo>,</mo
-                    ><mi>aspect</mi><mo>,</mo><mi>near</mi><mo>,</mo><mi>far</mi
-                    ><mo>)</mo>
-                </math>
-                <p>Finally, each cube used:</p>
-                <math display="block">
-                    <msub><mi class="mathbf">MVP</mi><mi>i</mi></msub>
-                    <mo>=</mo>
-                    <msub><mi class="mathbf">M</mi><mi>st</mi></msub>
-                    <mspace width="0.167em"></mspace>
-                    <msub><mi class="mathbf">P</mi><mi>persp</mi></msub>
-                    <mspace width="0.167em"></mspace>
-                    <mi class="mathbf">V</mi>
-                    <mspace width="0.167em"></mspace>
-                    <msub><mi class="mathbf">M</mi><mi>i</mi></msub>
-                    <mspace width="1em"></mspace>
-                    <mo>(</mo><mi>i</mi><mo>=</mo><mn>1</mn><mo>,</mo><mn>2</mn
-                    ><mo>,</mo><mn>3</mn><mo>)</mo>
-                </math>
-            </section>
+            <section class="explanation" aria-labelledby="projection-explanation">
+  <h2 id="projection-explanation">Projection and depth mapping</h2>
+
+  <p>
+    The isometric view is produced by combining an orthographic projection
+    with a camera aimed along a diagonal of the cube. The view matrix is
+    constructed from the camera position, target, and up direction. The
+    projection is defined by the left, right, bottom, top, near, and far
+    bounds. The cube is used directly in its original coordinates,
+    [0, 1]<sup>3</sup>, so the model matrix is the identity.
+  </p>
+
+  <p>
+    For the one-, two-, and three-point perspective views, the cube is first
+    centered at the origin by subtracting 0.5 from each coordinate. The
+    one- and two-point configurations then translate the centered cube to
+    their respective positions. In the three-point configuration, the cube
+    is rotated first about the x-axis and then about the y-axis before it is
+    translated. The perspective projection is defined by the vertical field
+    of view, aspect ratio, and near and far planes.
+  </p>
+
+  <p>
+    In each configuration, the vertex shader applies the model, view, and
+    projection transformations in that order. The final transformation
+    converts the projected depth from [−1, 1] to WebGPU’s [0, 1] range.
+    It does this in clip space by setting
+    <math>
+      <msup><mi>z</mi><mo>′</mo></msup>
+      <mo>=</mo><mo>(</mo><mi>z</mi><mo>+</mo><mi>w</mi><mo>)</mo>
+      <mo>/</mo><mn>2</mn>
+    </math>
+    and keeping <var>w</var> fixed. After the perspective divide, the near
+    and far planes therefore map to depth values of 0 and 1, respectively.
+  </p>
+</section>
         </main>
     </body>
 </html>

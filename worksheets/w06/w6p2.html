@@ -55,6 +55,34 @@
                     </div>
                 </aside>
             </div>
+    <section class="explanation" aria-labelledby="filtering-explanation">
+  <h2 id="filtering-explanation">Texture filtering and mipmapping</h2>
+
+  <p>
+    The source image is written to mip level 0. When mipmapping is enabled,
+    <code>numMipLevels</code> reserves the full chain and
+    <code>generateMipmaps</code> fills the smaller levels down to 1×1.
+    With mipmapping disabled, only level 0 is allocated. Changing a setting
+    recreates the texture and sampler.
+  </p>
+
+  <p>
+    For coordinates outside [0, 1], <code>repeat</code> tiles the texture
+    and <code>clamp-to-edge</code> extends its border texels. During
+    magnification, both filters use level 0. Nearest filtering selects
+    one texel and produces a blocky appearance, while linear filtering
+    blends four texels for smoother transitions.
+  </p>
+
+  <p>
+    During minification, several texels can fall within one pixel. Sampling
+    only a few of them can cause moiré patterns and flicker. Mipmapping
+    reduces this aliasing by sampling prefiltered levels. Nearest mipmap
+    filtering selects one level and can produce visible transitions.
+    Linear filtering both within and between levels is called trilinear
+    filtering. It smooths those transitions but can soften distant detail.
+  </p>
+</section>
         </main>
     </body>
 </html>

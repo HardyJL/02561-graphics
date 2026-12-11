@@ -1,188 +1,142 @@
 <!doctype html>
 
 <html lang="en">
-    <head>
-        <meta charset="utf-8" />
-        <meta content="width=device-width,initial-scale=1" name="viewport" />
-        <title>Week 4 - Part 6</title>
-        <script src="../shared/MV.js" type="text/javascript"></script>
-        <script src="w4p6.js" type="text/javascript"></script>
-        <script id="wgsl" src="w4p6.wgsl" type="x-shader"></script>
-        <style>
-            math {
-                font-family:
-                    "Latin Modern Math", "STIX Two Math", "Cambria Math",
-                    "DejaVu Serif", serif;
-            }
-        </style>
-        <link href="../shared/style.css" rel="stylesheet" />
-    </head>
-    <body>
-        <main class="worksheet">
-            <header class="worksheet-header"><h1>Week 4 - Part 6</h1></header>
-            <div class="workspace">
-                <div class="canvas-area">
-                    <canvas height="512" id="my-canvas" width="512">
-                        Please use a browser that supports HTML5 canvas.
-                    </canvas>
-                </div>
-                <aside aria-label="Controls" class="controls">
-                    <div class="control-row button-row">
-                        <div class="button-group">
-                            <button id="minus">Coarsen</button
-                            ><button id="plus">Subdivide</button
-                            ><button id="toggle-animate">Animate</button>
-                        </div>
-                    </div>
-                    <div class="control-row control-text">
-                        <p>Subdivision level: <span id="value">0</span></p>
-                    </div>
-                    <div class="control-row">
-                        <label for="emitted-radiance"
-                            ><b>L</b><sub>e</sub></label
-                        >
-                        <div class="range-line">
-                            <input
-                                id="emitted-radiance"
-                                max="2.0"
-                                min="0.0"
-                                step="0.01"
-                                type="range"
-                                value="1.0"
-                            /><span id="val-Le">1.00</span>
-                        </div>
-                    </div>
-                    <div class="control-row">
-                        <label for="ambient-radiance"
-                            ><b>L</b><sub>a</sub></label
-                        >
-                        <div class="range-line">
-                            <input
-                                id="ambient-radiance"
-                                max="1.0"
-                                min="0.0"
-                                step="0.01"
-                                type="range"
-                                value="0.00"
-                            /><span id="val-La">0.00</span>
-                        </div>
-                    </div>
-                    <div class="control-row">
-                        <label for="diffuse"><i>k</i><sub>d</sub></label>
-                        <div class="range-line">
-                            <input
-                                id="diffuse"
-                                max="1.0"
-                                min="0.0"
-                                step="0.01"
-                                type="range"
-                                value="1.0"
-                            /><span id="val-kd">1.00</span>
-                        </div>
-                    </div>
-                    <div class="control-row">
-                        <label for="specular"><i>k</i><sub>s</sub></label>
-                        <div class="range-line">
-                            <input
-                                id="specular"
-                                max="1.0"
-                                min="0.0"
-                                step="0.01"
-                                type="range"
-                                value="1.0"
-                            /><span id="val-ks">1.00</span>
-                        </div>
-                    </div>
-                    <div class="control-row">
-                        <label for="shininess"><i>s</i></label>
-                        <div class="range-line">
-                            <input
-                                id="shininess"
-                                max="1000.0"
-                                min="0.0"
-                                step="1.0"
-                                type="range"
-                                value="40.0"
-                            /><span id="val-s">40</span>
-                        </div>
-                    </div>
-                </aside>
+
+<head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width,initial-scale=1" name="viewport" />
+    <title>Week 4 - Part 6</title>
+    <script src="../shared/MV.js" type="text/javascript"></script>
+    <script src="w4p6.js" type="text/javascript"></script>
+    <script id="wgsl" src="w4p6.wgsl" type="x-shader"></script>
+    <style>
+        math {
+            font-family:
+                "Latin Modern Math", "STIX Two Math", "Cambria Math",
+                "DejaVu Serif", serif;
+        }
+    </style>
+    <link href="../shared/style.css" rel="stylesheet" />
+</head>
+
+<body>
+    <main class="worksheet">
+        <header class="worksheet-header">
+            <h1>Week 4 - Part 6</h1>
+        </header>
+        <div class="workspace">
+            <div class="canvas-area">
+                <canvas height="512" id="my-canvas" width="512">
+                    Please use a browser that supports HTML5 canvas.
+                </canvas>
             </div>
-            <section class="explanation">
-                <h2>Part 6 — Answers</h2>
-                <ul>
-                    <li>
-                        <b>a)</b> Flat shading uses one constant shade per
-                        triangle. Gouraud computes lighting at vertices and
-                        interpolates colors across the face. Phong interpolates
-                        normals/positions and computes lighting per fragment.
-                        Flat shading can be implemented by using a single face
-                        normal per triangle (e.g., duplicate vertices per
-                        triangle with the same normal, or derive a face normal
-                        in the fragment shader and keep it constant). For
-                        highlights, Phong is usually best: Gouraud can miss
-                        highlights if they don’t hit near a vertex.
-                    </li>
-                    <li>
-                        <b>b)</b> Directional light has the same direction
-                        everywhere (often no distance attenuation). Point light
-                        has a position; direction depends on the shaded point
-                        and intensity typically falls off with distance (often
-                        <math
-                            ><mn>1</mn><mo>/</mo
-                            ><msup><mi>r</mi><mn>2</mn></msup></math
-                        >).
-                    </li>
-                    <li>
-                        <b>c)</b> Yes—mainly through the specular term, because
-                        the view direction depends on the eye position.
-                        Ambient/diffuse do not depend on the eye direction.
-                    </li>
-                    <li>
-                        <b>d)</b> Setting the specular term to
-                        <math
-                            ><mo>(</mo><mn>0</mn><mo>,</mo><mn>0</mn><mo>,</mo
-                            ><mn>0</mn><mo>)</mo></math
-                        >
-                        (or
-                        <math
-                            ><msub><mi>k</mi><mi>s</mi></msub
-                            ><mo>=</mo><mn>0</mn></math
-                        >) removes specular highlights; the material appears
-                        more matte.
-                    </li>
-                    <li>
-                        <b>e)</b> Increasing <math><mi>s</mi></math> makes
-                        highlights smaller and sharper; decreasing it makes them
-                        wider and softer.
-                    </li>
-                    <li>
-                        <b>f)</b> Lighting is computed in one consistent space.
-                        Here it’s effectively object space (equivalent to world
-                        space in this setup since <math><mi>M</mi></math> is
-                        identity).
-                    </li>
-                </ul>
-            </section>
-        </main>
-        <script>
-            (function () {
-                const bind = (id, out, fmt = (v) => Number(v).toFixed(2)) => {
-                    const el = document.getElementById(id);
-                    const t = document.getElementById(out);
-                    if (!el || !t) return;
-                    const update = () => (t.textContent = fmt(el.value));
-                    el.addEventListener("input", update);
-                    update();
-                };
-                bind("emitted-radiance", "val-Le");
-                bind("ambient-radiance", "val-La");
-                bind("diffuse", "val-kd");
-                bind("specular", "val-ks");
-                bind("shininess", "val-s", (v) =>
-                    String(Math.round(Number(v))),
-                );
-            })();
-        </script>
-    </body>
+            <aside aria-label="Controls" class="controls">
+                <div class="control-row button-row">
+                    <div class="button-group">
+                        <button id="minus">Coarsen</button><button id="plus">Subdivide</button><button
+                            id="toggle-animate">Animate</button>
+                    </div>
+                </div>
+                <div class="control-row control-text">
+                    <p>Subdivision level: <span id="value">0</span></p>
+                </div>
+                <div class="control-row">
+                    <label for="emitted-radiance"><b>L</b><sub>e</sub></label>
+                    <div class="range-line">
+                        <input id="emitted-radiance" max="2.0" min="0.0" step="0.01" type="range" value="1.0" /><span
+                            id="val-Le">1.00</span>
+                    </div>
+                </div>
+                <div class="control-row">
+                    <label for="ambient-radiance"><b>L</b><sub>a</sub></label>
+                    <div class="range-line">
+                        <input id="ambient-radiance" max="1.0" min="0.0" step="0.01" type="range" value="0.00" /><span
+                            id="val-La">0.00</span>
+                    </div>
+                </div>
+                <div class="control-row">
+                    <label for="diffuse"><i>k</i><sub>d</sub></label>
+                    <div class="range-line">
+                        <input id="diffuse" max="1.0" min="0.0" step="0.01" type="range" value="1.0" /><span
+                            id="val-kd">1.00</span>
+                    </div>
+                </div>
+                <div class="control-row">
+                    <label for="specular"><i>k</i><sub>s</sub></label>
+                    <div class="range-line">
+                        <input id="specular" max="1.0" min="0.0" step="0.01" type="range" value="1.0" /><span
+                            id="val-ks">1.00</span>
+                    </div>
+                </div>
+                <div class="control-row">
+                    <label for="shininess"><i>s</i></label>
+                    <div class="range-line">
+                        <input id="shininess" max="1000.0" min="0.0" step="1.0" type="range" value="40.0" /><span
+                            id="val-s">40</span>
+                    </div>
+                </div>
+            </aside>
+        </div>
+        <section class="explanation" aria-labelledby="part-6-heading">
+            <h2 id="part-6-heading">Part 6 — Answers</h2>
+
+            <p>
+                <strong>(a)</strong> Flat shading assigns a single shade to each triangle.
+                This can be implemented by duplicating the vertices so that each triangle
+                has its own face normal, or by deriving the face normal in the fragment
+                shader. Gouraud shading evaluates lighting at the vertices and interpolates
+                the resulting colors across the triangle. A narrow specular highlight can
+                therefore be missed if it falls between vertices. Phong shading interpolates
+                the normal and position and evaluates lighting per fragment, which allows
+                it to capture highlights within the triangle.
+            </p>
+
+            <p>
+                <strong>(b)</strong> A directional light has the same direction at every
+                point on the surface and is typically modeled with constant intensity.
+                A point light is defined by a position, so its direction is calculated
+                from each shaded point toward the light. Its intensity typically decreases
+                with distance, for example in proportion to 1/<var>r</var><sup>2</sup>,
+                where <var>r</var> is the distance to the light.
+            </p>
+
+            <p>
+                <strong>(c–e)</strong> The camera position determines the view direction
+                used in the specular term. The ambient and diffuse terms are independent
+                of the view direction. Setting the specular coefficient
+                <var>k<sub>s</sub></var> to zero removes specular highlights and gives the
+                surface a more matte appearance. Increasing the shininess exponent
+                <var>s</var> makes the highlights narrower and sharper. Decreasing it
+                makes them broader and softer.
+            </p>
+
+            <p>
+                <strong>(f)</strong> The lighting calculation uses a common coordinate
+                space for surface positions, normals, and light and view directions.
+                In this setup, the model matrix is the identity, so object and world
+                coordinates coincide and the calculation can be performed in object space.
+            </p>
+        </section>
+    </main>
+    <script>
+        (function () {
+            const bind = (id, out, fmt = (v) => Number(v).toFixed(2)) => {
+                const el = document.getElementById(id);
+                const t = document.getElementById(out);
+                if (!el || !t) return;
+                const update = () => (t.textContent = fmt(el.value));
+                el.addEventListener("input", update);
+                update();
+            };
+            bind("emitted-radiance", "val-Le");
+            bind("ambient-radiance", "val-La");
+            bind("diffuse", "val-kd");
+            bind("specular", "val-ks");
+            bind("shininess", "val-s", (v) =>
+                String(Math.round(Number(v))),
+            );
+        })();
+    </script>
+</body>
+
 </html>
